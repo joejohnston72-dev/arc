@@ -96,17 +96,21 @@ specific, actionable, and justified by what's in your data.
 
 ## 4. Logo & app mark
 
-**Primary mark:** the **mist dumbbell** — a chunky, diagonal dumbbell in a soft
-mist-blue gradient on a graphite tile (see `workout/icon.png`; source
-`design/icon.svg.html`, rendered to 512×512 PNG).
+**Primary mark:** the **glass kettlebell**, in the iOS Liquid Glass style: one
+solid frosted-white kettlebell on a warm orange tile (see `workout/icon.png`;
+source `design/icon.svg.html`, rendered to 512×512 PNG). Chosen Dec 2026,
+replacing the mist dumbbell.
 
 **Construction rules**
 - Glyph sits inside the **maskable safe zone** (~80% centre) so iOS/Android
   corner-rounding never clips it.
-- Gradient runs bottom-left → top-right: `#8ea8bd → #c3d3e0`.
-- Depth from a soft dark drop shadow only — **no glow**.
-- Background: graphite `linear-gradient(#1e2227 → #121417)` with a faint
-  mist wash top-right.
+- Handle and body are **one shape**: no seam or overlap line where they meet.
+- Tile: `linear-gradient(135deg, #FFA31A → #FF3B30)` with a soft white sheen at
+  the top.
+- Glyph: white glass, 95% → 60% opacity top to bottom, a bright top rim and a
+  soft dark drop shadow. **No outer glow.**
+- Sister app ARC Fuel uses the same glass treatment: a sprout bowl on a
+  `#FFD36B → #F0861F` tile.
 
 **Wordmark:** `ARC` set in Google Sans **Bold**, tight tracking (`-0.02em`),
 optionally with the electric-sky as a subtle left-to-right gradient on the
