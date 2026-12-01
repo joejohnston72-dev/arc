@@ -1,0 +1,42 @@
+# Automatic checks for every pull request and every push to main.
+# Arc has no build step or packages, so "install" and "build" are not needed:
+# we check that every script parses, the manifest is valid JSON, and the unit tests pass.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Syntax check (all JS files)
+        run: |
+          status=0
+          for f in $(git ls-files '*.js' '*.mjs'); do
+            node --check "$f" || { echo "::error file=$f::Syntax error"; status=1; }
+          done
+          exit $status
+
+      - name: Validate manifest.json
+        run: node -e 'JSON.parse(require("fs").readFileSync("manifest.json", "utf8"))'
+
+      - name: Unit tests
+        run: |
+          status=0
+          for f in test/unit/*.test.mjs; do
+            echo "== $f"
+            node "$f" || status=1
+          done
+          exit $status
