@@ -1087,7 +1087,7 @@ function buildExerciseBlock(ex, ei) {
   }
   if (firstOfGroup) block.classList.add('ss-first');
   if (lastOfGroup)  block.classList.add('ss-last');
-  const color = CATEGORY_COLORS[ex.category] || '#979ca4';
+  const color = CATEGORY_COLORS[ex.category] || '#8e8e9a';
   const lt = resolveLogType(ex);
   const cfg = LOGTYPES[lt];
   const headCols = cfg.head.map(h => `<th>${h}</th>`).join('');
@@ -1902,7 +1902,7 @@ function renderMergeOptions(options) {
   const list = q ? options.filter(o => o.name.toLowerCase().includes(q)) : options;
   const el = document.getElementById('mergeExList');
   el.innerHTML = list.length
-    ? list.slice(0, 60).map(o => `<div class="ep-item" data-name="${esc(o.name)}"><span class="ep-cat-pill" style="background:${CATEGORY_COLORS[o.category] || '#979ca4'}">${esc(o.category || '')}</span><span class="ep-ex-name">${esc(o.name)}</span></div>`).join('')
+    ? list.slice(0, 60).map(o => `<div class="ep-item" data-name="${esc(o.name)}"><span class="ep-cat-pill" style="background:${CATEGORY_COLORS[o.category] || '#8e8e9a'}">${esc(o.category || '')}</span><span class="ep-ex-name">${esc(o.name)}</span></div>`).join('')
     : `<div class="stats-empty" style="padding:18px">No matching exercise.</div>`;
   el.querySelectorAll('.ep-item').forEach(row => row.onclick = async () => {
     await setExerciseAlias(row.dataset.name, mergeTargetCanon);   // picked → canon
@@ -3097,7 +3097,7 @@ const CATEGORY_SWAP_NOTE = {
 function pickerRow(e) {
   return `
     <div class="ep-item" data-name="${esc(e.name)}" data-cat="${esc(e.category)}">
-      <span class="ep-cat-pill" style="background:${CATEGORY_COLORS[e.category]||'#979ca4'}">${esc(e.category)}</span>
+      <span class="ep-cat-pill" style="background:${CATEGORY_COLORS[e.category]||'#8e8e9a'}">${esc(e.category)}</span>
       <span class="ep-ex-name">${esc(e.name)}</span>
       ${e.custom ? '<span style="font-size:0.65rem;color:var(--text-muted)">Custom</span>' : ''}
     </div>`;
@@ -3111,7 +3111,7 @@ function swapMatchCard(e, st, first) {
   return `
     <div class="ep-match-card ep-item${first ? ' first' : ''}" data-name="${esc(e.name)}" data-cat="${esc(e.category)}">
       <div class="ep-match-top">
-        <span class="ep-cat-pill" style="background:${CATEGORY_COLORS[e.category]||'#979ca4'}">${esc(e.category)}</span>
+        <span class="ep-cat-pill" style="background:${CATEGORY_COLORS[e.category]||'#8e8e9a'}">${esc(e.category)}</span>
         <span class="ep-match-name">${esc(e.name)}</span>
         ${st ? '' : '<span class="ep-new-chip">New</span>'}
       </div>
@@ -5344,7 +5344,7 @@ async function renderLibrary() {
     const setsLbl = setsByCat[cat] ? `<span class="lib-group-sets">${Math.round(setsByCat[cat])} sets/wk</span>` : '';
     return `
       <div class="lib-group-head">
-        <span class="ex-cat-dot" style="background:${CATEGORY_COLORS[cat] || '#979ca4'}"></span>
+        <span class="ex-cat-dot" style="background:${CATEGORY_COLORS[cat] || '#8e8e9a'}"></span>
         <span class="lib-group-name">${esc(cat)}</span>${setsLbl}
       </div>
       ${rows.map(e => libraryRow(e, stats.get(e.name))).join('')}`;

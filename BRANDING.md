@@ -15,7 +15,7 @@ through the doc and the app:
 | Lever | Locked choice | Notes |
 |---|---|---|
 | **Name** | **ARC** | Shipped: `<title>`, PWA install name, in-app header, manifests. |
-| **Look** | **Slate & Mist, four pillars** | Cool graphite surfaces, soft mist-blue primary; each pillar (Train, Progress, Fuel, Coach) owns a hue and a shape. See §5. |
+| **Look** | **Charcoal + electric blue, four pillars** | Neutral charcoal surfaces, electric-blue `#38bdf8` primary, orange/red warm accents; each pillar owns a hue and a shape. See §5. |
 | **Coach voice** | **Technical & precise — explain the why** | Backs every call with the mechanism/number behind it. |
 
 The name is live everywhere. The palette moved from the old blue-tinted
@@ -96,21 +96,18 @@ specific, actionable, and justified by what's in your data.
 
 ## 4. Logo & app mark
 
-**Primary mark:** the **glass kettlebell**, in the iOS Liquid Glass style: one
-solid frosted-white kettlebell on a warm orange tile (see `workout/icon.png`;
-source `design/icon.svg.html`, rendered to 512×512 PNG). Chosen Dec 2026,
-replacing the mist dumbbell.
+**Primary mark:** the neon **dumbbell** — a chunky, diagonal dumbbell in the
+electric-sky gradient with a soft outer glow, on the near-black tile (see
+`workout/icon.png`). Restored Dec 2026, replacing the glass kettlebell. It's the whole identity in one glyph: strength + the
+electric charge.
 
 **Construction rules**
 - Glyph sits inside the **maskable safe zone** (~80% centre) so iOS/Android
   corner-rounding never clips it.
-- Handle and body are **one shape**: no seam or overlap line where they meet.
-- Tile: `linear-gradient(135deg, #FFA31A → #FF3B30)` with a soft white sheen at
-  the top.
-- Glyph: white glass, 95% → 60% opacity top to bottom, a bright top rim and a
-  soft dark drop shadow. **No outer glow.**
-- Sister app ARC Fuel uses the same glass treatment: a sprout bowl on a
-  `#FFD36B → #F0861F` tile.
+- Gradient runs bottom-left → top-right: `#2f9fe8 → #8ee3ff`.
+- Glow: `drop-shadow` in `#38bdf8` at ~50% — subtle, not a bloom.
+- Background: the app's aurora-dark tile (`linear-gradient(160deg,#12121c,#08080c)`
+  with faint sky/violet corner auroras). No flat black — it should have depth.
 
 **Wordmark:** `ARC` set in Google Sans **Bold**, tight tracking (`-0.02em`),
 optionally with the electric-sky as a subtle left-to-right gradient on the
@@ -122,20 +119,18 @@ it on a pure-white or busy background, or stretch/skew it.
 
 ---
 
-## 5. Colour system — Slate & Mist, four pillars
+## 5. Colour system — Charcoal + electric blue, four pillars
 
-**Cool graphite canvas, soft desaturated accents, no glow.** The base is a
-slightly blue-biased charcoal; accents sit at ~30% saturation so nothing reads
-as neon. Source mockups: `design/palette-study.html`.
+**Charcoal canvas, electric-blue primary, warm accents.** Restored Dec 2026 from the pre-September palette (the Slate & Mist re-theme was reverted). Pillar layout and forms are unchanged; only the colours went back. Progress teal `#2dd4bf` is new (the old palette had no Progress hue).
 
 ### Surfaces
 | Token | Hex | Use |
 |---|---|---|
-| `--bg` | `#131518` | Canvas |
-| `--surface` | `#1c1f23` | Cards, sheets, tab bar |
-| `--surface2` | `#262a2f` | Inputs, chips, nested |
-| `--text` | `#e8eaed` | Primary text |
-| `--text-muted` | `#979ca4` | Secondary text |
+| `--bg` | `#0c0c0d` | Canvas |
+| `--surface` | `#1c1c1e` | Cards, sheets, tab bar |
+| `--surface2` | `#2c2c2e` | Inputs, chips, nested |
+| `--text` | `#f5f5f7` | Primary text |
+| `--text-muted` | `#98989f` | Secondary text |
 | `--border` | `rgba(255,255,255,0.10)` | Hairlines |
 
 ### Pillars — hue + form
@@ -143,20 +138,20 @@ Colour says **which** pillar; shape says **what kind of thing** it is.
 
 | Pillar | Token (alias) | Hex | Form |
 |---|---|---|---|
-| **Train** — workouts, routines, split | `--blue` (`--train`) | `#9fb8cc` | The one raised, tinted hero per screen (`.next-card`, coach routine cards). Primary buttons. |
-| **Progress** — streaks, charts, trends | `--teal` (`--prog`) | `#8fc2bb` | Open data: numbers on the canvas, hairlines, no box. |
-| **Fuel & body** — calories, bodyweight | `--orange` (`--fuel`) | `#d6b48e` | Soft sand wash, no border. |
-| **Coach** — anything the AI says | `--purple` (`--coach`) | `#b3aad6` | A voice: lavender wash, speech corner (`20px 20px 20px 6px`), no border. |
+| **Train** — workouts, routines, split | `--blue` (`--train`) | `#38bdf8` | The one raised, tinted hero per screen (`.next-card`, coach routine cards). Primary buttons. |
+| **Progress** — streaks, charts, trends | `--teal` (`--prog`) | `#2dd4bf` | Open data: numbers on the canvas, hairlines, no box. |
+| **Fuel & body** — calories, bodyweight | `--orange` (`--fuel`) | `#fb923c` | Soft sand wash, no border. |
+| **Coach** — anything the AI says | `--purple` (`--coach`) | `#a78bfa` | A voice: lavender wash, speech corner (`20px 20px 20px 6px`), no border. |
 
-Ink on filled accents: `--on-accent #142029` (blue), `--on-warm #2a1f12`,
-`--on-green #10231a` — never pure black.
+Ink on filled accents: `--on-accent #000` (blue), `--on-warm #000`,
+`--on-green #000`.
 
 ### Semantic signals (meaning only)
 | Meaning | Token | Hex |
 |---|---|---|
-| PB / trophies / warm-up | `--amber` | `#d8b774` |
-| Success / set done | `--green` | `#93c2a4` |
-| Destructive / error | `--red` | `#d88685` |
+| PB / trophies / warm-up | `--amber` | `#fbbf24` |
+| Success / set done | `--green` | `#34d399` |
+| Destructive / error | `--red` | `#f43f5e` |
 
 ### Rules
 - **One raised thing per screen.** Only the Train hero gets a gradient + shadow.

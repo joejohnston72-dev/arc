@@ -145,7 +145,7 @@ export function weeklyVolumeHTML(sessions, weeksBack = 12) {
     for (const [cat, vol] of entries) {
       const h = (vol / max) * (H - 30);
       y -= h;
-      svg += `<rect x="${pad + i * bw + 1}" y="${y}" width="${bw - 2}" height="${h}" rx="1.5" fill="${CATEGORY_COLORS[cat] || '#979ca4'}"/>`;
+      svg += `<rect x="${pad + i * bw + 1}" y="${y}" width="${bw - 2}" height="${h}" rx="1.5" fill="${CATEGORY_COLORS[cat] || '#8e8e9a'}"/>`;
     }
     // week label: show every ~4th
     if (i % 4 === 0 || i === weeksBack - 1) {
@@ -254,7 +254,7 @@ export function muscleBalanceHTML(sessions, weeksBack = 4) {
   const maxScale = Math.max(24, ...rows.map(r => r.perWk));
   const anyIndirect = rows.some(r => r.indirectPerWk > 0.05);
   const rowHTML = rows.map(r => {
-    const color = CATEGORY_COLORS[r.cat] || '#979ca4';
+    const color = CATEGORY_COLORS[r.cat] || '#8e8e9a';
     const directPct = Math.min(100, (r.directPerWk / maxScale) * 100);
     const indirectPct = Math.min(100 - directPct, (r.indirectPerWk / maxScale) * 100);
     // Tooltip spells out the split so the number isn't a black box: e.g. Glutes
