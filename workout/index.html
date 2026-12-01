@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Google+Sans:400,500,700&display=swap">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#131518">
+  <meta name="theme-color" content="#0c0c0d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <!-- NOT black-translucent: on iOS 26 standalone that gives a full-screen frame
        but a layout viewport short by the top safe area, which iOS places either
@@ -21,20 +21,20 @@
   <link rel="stylesheet" href="../styles.css">
   <style>
     :root {
-      /* Slate & Mist accents — soft, desaturated. Each app pillar owns one hue
+      /* Charcoal + electric blue accents (restored Dec 2026). Each pillar owns one hue
          (see BRANDING.md §5): Train = blue, Progress = teal, Fuel & body =
-         orange (sand), Coach = purple (lavender). */
-      --blue: #9fb8cc;   --blue-rgb: 159,184,204;   /* Train · primary action */
-      --teal: #8fc2bb;   --teal-rgb: 143,194,187;   /* Progress */
-      --orange: #d6b48e; --orange-rgb: 214,180,142; /* Fuel & body · warm */
-      --purple: #b3aad6; --purple-rgb: 179,170,214; /* Coach / AI · superset */
-      --green: #93c2a4;  --green-rgb: 147,194,164;  /* success */
-      --red: #d88685;    --red-rgb: 216,134,133;    /* destructive */
-      --amber: #d8b774;  --amber-rgb: 216,183,116;  /* PB / streak / warm-up */
+         orange, Coach = purple. */
+      --blue: #38bdf8;   --blue-rgb: 56,189,248;   /* Train · primary action */
+      --teal: #2dd4bf;   --teal-rgb: 45,212,191;   /* Progress */
+      --orange: #fb923c; --orange-rgb: 251,146,60; /* Fuel & body · warm */
+      --purple: #a78bfa; --purple-rgb: 167,139,250; /* Coach / AI · superset */
+      --green: #34d399;  --green-rgb: 52,211,153;  /* success */
+      --red: #f43f5e;    --red-rgb: 244,63,94;    /* destructive */
+      --amber: #fbbf24;  --amber-rgb: 251,191,36;  /* PB / streak / warm-up */
       --train: var(--blue); --prog: var(--teal); --fuel: var(--orange); --coach: var(--purple);
-      --on-accent: #142029;  /* ink on filled blue */
-      --on-warm: #2a1f12;    /* ink on filled sand/amber */
-      --on-green: #10231a;   /* ink on filled green */
+      --on-accent: #000000;  /* ink on filled blue */
+      --on-warm: #000000;    /* ink on filled sand/amber */
+      --on-green: #000000;   /* ink on filled green */
       --ease: cubic-bezier(.2,.8,.2,1);
     }
     /* Stop iOS from auto-inflating text after a DOM reflow (e.g. deleting a set/
