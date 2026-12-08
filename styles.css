@@ -7,8 +7,8 @@
   --bg:        #0c0c0d;   /* near-black charcoal canvas */
   --surface:   #1c1c1e;   /* cards, sheets, tab bar — iOS systemGray6 */
   --surface2:  #2c2c2e;   /* inputs, chips, nested — iOS systemGray5 */
-  --accent:    #38bdf8;   /* primary accent (electric blue) */
-  --accent2:   #fb923c;   /* secondary accent (warm orange) */
+  --accent:    #4bafdc;   /* primary accent (electric blue) */
+  --accent2:   #df904f;   /* secondary accent (warm orange) */
   --text:      #f5f5f7;
   --text-muted:#98989f;
   --radius:    16px;

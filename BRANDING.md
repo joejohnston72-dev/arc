@@ -15,7 +15,7 @@ through the doc and the app:
 | Lever | Locked choice | Notes |
 |---|---|---|
 | **Name** | **ARC** | Shipped: `<title>`, PWA install name, in-app header, manifests. |
-| **Look** | **Charcoal + electric blue, four pillars** | Neutral charcoal surfaces, electric-blue `#38bdf8` primary, orange/red warm accents; each pillar owns a hue and a shape. See §5. |
+| **Look** | **Charcoal + electric blue, four pillars** | Neutral charcoal surfaces, electric-blue `#4bafdc` primary, orange/red warm accents; each pillar owns a hue and a shape. See §5. |
 | **Coach voice** | **Technical & precise — explain the why** | Backs every call with the mechanism/number behind it. |
 
 The name is live everywhere. The palette moved from the old blue-tinted
@@ -105,7 +105,7 @@ recoloured the same day to the charcoal + electric-blue palette.
 - Glyph sits inside the **maskable safe zone** (~80% centre) so iOS/Android
   corner-rounding never clips it.
 - Handle and body are **one shape**: no seam or overlap line where they meet.
-- Tile: `linear-gradient(135deg, #2c2c2e → #0c0c0d)` with a faint `#38bdf8` sheen
+- Tile: `linear-gradient(135deg, #2c2c2e → #0c0c0d)` with a faint `#4bafdc` sheen
   at the top.
 - Glyph: blue glass, `#7dd8ff → #1a9de6` top to bottom, a bright top rim and a
   soft dark drop shadow. **No outer glow.**
@@ -124,7 +124,7 @@ it on a pure-white or busy background, or stretch/skew it.
 
 ## 5. Colour system — Charcoal + electric blue, four pillars
 
-**Charcoal canvas, electric-blue primary, warm accents.** Restored Dec 2026 from the pre-September palette (the Slate & Mist re-theme was reverted). Pillar layout and forms are unchanged; only the colours went back. Progress teal `#2dd4bf` is new (the old palette had no Progress hue).
+**Charcoal canvas, electric-blue primary, warm accents.** Restored Dec 2026 from the pre-September palette (the Slate & Mist re-theme was reverted). Pillar layout and forms are unchanged; only the colours went back. Progress teal `#41b8a9` is new (the old palette had no Progress hue).
 
 ### Surfaces
 | Token | Hex | Use |
@@ -141,10 +141,10 @@ Colour says **which** pillar; shape says **what kind of thing** it is.
 
 | Pillar | Token (alias) | Hex | Form |
 |---|---|---|---|
-| **Train** — workouts, routines, split | `--blue` (`--train`) | `#38bdf8` | The one raised, tinted hero per screen (`.next-card`, coach routine cards). Primary buttons. |
-| **Progress** — streaks, charts, trends | `--teal` (`--prog`) | `#2dd4bf` | Open data: numbers on the canvas, hairlines, no box. |
-| **Fuel & body** — calories, bodyweight | `--orange` (`--fuel`) | `#fb923c` | Soft sand wash, no border. |
-| **Coach** — anything the AI says | `--purple` (`--coach`) | `#a78bfa` | A voice: lavender wash, speech corner (`20px 20px 20px 6px`), no border. |
+| **Train** — workouts, routines, split | `--blue` (`--train`) | `#4bafdc` | The one raised, tinted hero per screen (`.next-card`, coach routine cards). Primary buttons. |
+| **Progress** — streaks, charts, trends | `--teal` (`--prog`) | `#41b8a9` | Open data: numbers on the canvas, hairlines, no box. |
+| **Fuel & body** — calories, bodyweight | `--orange` (`--fuel`) | `#df904f` | Soft sand wash, no border. |
+| **Coach** — anything the AI says | `--purple` (`--coach`) | `#a791e8` | A voice: lavender wash, speech corner (`20px 20px 20px 6px`), no border. |
 
 Ink on filled accents: `--on-accent #000` (blue), `--on-warm #000`,
 `--on-green #000`.
@@ -152,9 +152,9 @@ Ink on filled accents: `--on-accent #000` (blue), `--on-warm #000`,
 ### Semantic signals (meaning only)
 | Meaning | Token | Hex |
 |---|---|---|
-| PB / trophies / warm-up | `--amber` | `#fbbf24` |
-| Success / set done | `--green` | `#34d399` |
-| Destructive / error | `--red` | `#f43f5e` |
+| PB / trophies / warm-up | `--amber` | `#dcaf3b` |
+| Success / set done | `--green` | `#44bb90` |
+| Destructive / error | `--red` | `#dc6075` |
 
 ### Rules
 - **One raised thing per screen.** Only the Train hero gets a gradient + shadow.
