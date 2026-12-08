@@ -17,6 +17,7 @@ import { buildSetRows, toCSV, buildBackup, SET_COLUMNS, SKIP_KEYS } from './expo
 import { makeCategoryResolver, wasLegacyGuess } from './categorize.js';
 import { icon, renderIcons } from '../shared/icons.js';
 import { dismissSuggestion } from '../shared/suggestions.js';
+import { reveal, countUpAll, flash, sparks, quiet } from './motion.js';
 // Local calendar day (YYYY-MM-DD). toISOString() is UTC, which files anything
 // between midnight and 1am BST (or evenings in the Americas) under the wrong day.
 const localYMD = (d = new Date()) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -553,13 +554,30 @@ document.querySelectorAll('.tab').forEach(btn => {
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
     document.getElementById('sec' + activeTab).classList.add('active');
     document.getElementById('miniBar').classList.toggle('visible', !!activeSession);
-    if (activeTab === 'Dashboard') { renderDashboard(); }
-    if (activeTab === 'Plan')      { renderPlan();      }
-    if (activeTab === 'Library')   { renderLibrary();   }
-    if (activeTab === 'Stats')     { renderStats(); renderHistory(); }
-    if (activeTab === 'Coach')     { renderCoach();     }
+    const tab = activeTab;
+    let done;
+    if (tab === 'Dashboard') { done = renderDashboard(); }
+    if (tab === 'Plan')      { done = renderPlan();      }
+    if (tab === 'Library')   { done = renderLibrary();   }
+    if (tab === 'Stats')     { done = Promise.all([renderStats(), renderHistory()]); }
+    if (tab === 'Coach')     { done = renderCoach();     }
+    Promise.resolve(done).then(() => { if (activeTab === tab) animateTab(tab); }).catch(() => {});
   };
 });
+
+// Entrance motion for a tab's freshly rendered content (motion.js / motion.css).
+const TAB_MOTION = {
+  Dashboard: { items: '#dashTop > *, #dashTop .snap-tile, #dashCoach > *, .dash-last-head, #recentList > *', nums: '.snap-val' },
+  Plan:      { items: '#planBody > *, #planBody .day-list > *' },
+  Stats:     { items: '#statsBody > *, #statsBody .stat-box, #historyList > *', nums: '.stat-val' },
+  Coach:     { items: '.coach-head, .coach-chip' },
+};
+function animateTab(tab) {
+  const m = TAB_MOTION[tab], sec = document.getElementById('sec' + tab);
+  if (!m || !sec) return;
+  reveal(sec, m.items, { max: 14 });
+  if (m.nums) countUpAll(sec, m.nums);
+}
 
 // ── Workout start / open ──────────────────────────────────────────────────────
 document.getElementById('startEmptyBtn').onclick = () => { closeRoutineChooser(); startEmptyWorkout(); };
@@ -1133,6 +1151,7 @@ function buildExerciseBlock(ex, ei) {
   return block;
 }
 
+const motionNewExIds = new Set();   // exercises just added → animate their block once
 function renderActiveSession() {
   awBody.innerHTML = '';
   if (!activeSession) return;
@@ -1143,7 +1162,11 @@ function renderActiveSession() {
     </div>`;
     return;
   }
-  activeSession.exercises.forEach((ex, ei) => awBody.appendChild(buildExerciseBlock(ex, ei)));
+  activeSession.exercises.forEach((ex, ei) => {
+    const block = awBody.appendChild(buildExerciseBlock(ex, ei));
+    if (motionNewExIds.delete(ex.id)) flash(block, 'm-new');
+  });
+  motionNewExIds.clear();
   refreshAllPBs();   // re-apply trophies to any already-completed sets
   refreshIcons();    // paint <i data-lucide> placeholders in the fresh blocks
   if (focusView) updateFocusBar();   // rebuilt DOM → refresh the targeted-view rail
@@ -1358,7 +1381,9 @@ awBody.addEventListener('click', e => {
     };
     ex.sets.push(set);
     const tbody = awBody.querySelector(`.sets-body[data-ei="${ei}"]`);
-    tbody.appendChild(buildSetRow(ex, ei, set));
+    const newRow = buildSetRow(ex, ei, set);
+    tbody.appendChild(newRow);
+    flash(newRow, 'm-new');
     saveSoon();
     return;
   }
@@ -1524,6 +1549,7 @@ function toggleSetDone(ei, setId, rowEl) {
 
   rowEl.classList.toggle('done', set.done);
   rowEl.querySelector('.set-check').innerHTML = set.done ? icon('check', { size: 16 }) : '';
+  if (set.done) flash(rowEl.querySelector('.set-check'), 'm-pop');
 
   // Re-evaluate PBs for this exercise from the immutable historical baseline.
   // Because it always recomputes (never accumulates), correcting a typo removes
@@ -1642,11 +1668,13 @@ function computeExercisePBs(ei) {
   return sessionPBs(ex.name, workingSetsOf(ex), sessionRecords[ex.name]); // warm-up/drop rows → their working set
 }
 
-function applyPbClasses(ei, pbSetIds) {
+function applyPbClasses(ei, pbSetIds, animate = false) {
   const tbody = awBody.querySelector(`.sets-body[data-ei="${ei}"]`);
   if (!tbody) return;
   tbody.querySelectorAll('.set-row').forEach(row => {
-    row.classList.toggle('pb', pbSetIds.has(row.dataset.setId));
+    const was = row.classList.contains('pb'), is = pbSetIds.has(row.dataset.setId);
+    row.classList.toggle('pb', is);
+    if (animate && is && !was) flash(row, 'pb-new');
   });
 }
 
@@ -1654,7 +1682,7 @@ function refreshExercisePBs(ei) {
   const ex = activeSession?.exercises[ei];
   const res = computeExercisePBs(ei);
   if (ex) activeSession.pbs = (activeSession.pbs || []).filter(p => p.exercise !== ex.name).concat(res.pbs);
-  applyPbClasses(ei, res.pbSetIds);
+  applyPbClasses(ei, res.pbSetIds, true);
   return res;
 }
 
@@ -2674,6 +2702,13 @@ async function showWorkoutSummary() {
     : '';
 
   document.getElementById('workoutSummary').classList.add('visible');
+  {
+    const sum = document.getElementById('workoutSummary');
+    sum.querySelectorAll('.summary-pb-row').forEach((r, i) => r.style.setProperty('--mi', i));
+    countUpAll(sum, '#summaryStats .stat-val');
+    const badge = sum.querySelector('.summary-badge:not(.ok)');
+    if (badge && sum.querySelector('.summary-pb-row')) setTimeout(() => sparks(badge), 380);
+  }
   // Save, then jump to the PR timeline in Progress (the PB you just set leads it).
   document.getElementById('summaryPrLink')?.addEventListener('click', () => {
     document.getElementById('saveBtn').click();
@@ -3218,8 +3253,10 @@ async function addExerciseToSession(name, category) {
   const all = await getAllExercises();
   const def = all.find(e => e.name === name);
   const logType = prev?.logType || def?.logType || exLogType(name, category);
+  const newId = uid();
+  motionNewExIds.add(newId);
   activeSession.exercises.push({
-    id: uid(), name, category, logType,
+    id: newId, name, category, logType,
     notes: '', carriedNote: prev?.notes || '',
     restTime: prev?.restTime ?? 60,
     repRange: def?.repRange || null,
@@ -4085,6 +4122,10 @@ document.getElementById('routineChooser').addEventListener('click', e => {
 
 // ── Plan tab (weekly schedule) ─────────────────────────────────────────────────
 let planWeekOffset = 0;
+function slideWeek(dir) {
+  document.querySelectorAll('#planBody .week-strip, #planBody .day-list').forEach(el => flash(el, 'm-week-' + dir));
+}
+
 async function renderPlan() {
   const el = document.getElementById('planBody');
   const [{ splits, active }, sessions, streakSettings, planMap] = await Promise.all([
@@ -4209,8 +4250,8 @@ async function renderPlan() {
     ${volHTML}`;
   refreshIcons();
 
-  document.getElementById('planPrev').onclick = () => { planWeekOffset--; renderPlan(); };
-  document.getElementById('planNext').onclick = () => { planWeekOffset++; renderPlan(); };
+  document.getElementById('planPrev').onclick = async () => { planWeekOffset--; await renderPlan(); slideWeek('prev'); };
+  document.getElementById('planNext').onclick = async () => { planWeekOffset++; await renderPlan(); slideWeek('next'); };
   document.getElementById('planToBalance').onclick = () => document.querySelector('.tab[data-tab="Stats"]').click();
   el.querySelectorAll('.dstart').forEach(b => b.onclick = e => { e.stopPropagation(); const t = tById(b.dataset.start); if (t) startEmptyWorkout(t); });
   el.querySelectorAll('.dcard[data-open]').forEach(c => c.onclick = () => openHistoryDetail(c.dataset.open));
@@ -5843,6 +5884,7 @@ async function renderCoach() {
     return;
   }
   coachThread.forEach(m => thread.appendChild(renderCoachMessage(m)));
+  quiet(thread.querySelectorAll('.coach-msg, .coach-action, .coach-routine, .coach-suggestion'));   // seen before — no entrance
   scrollCoachDown();
 }
 
@@ -6544,7 +6586,9 @@ async function sendCoach(text, forceTool = false) {
       return;
     }
     coachThread.push(botMsg);
-    thread.appendChild(renderCoachMessage(botMsg));
+    const botNode = renderCoachMessage(botMsg);
+    if (streamStarted) quiet(botNode.querySelectorAll('.coach-msg'));   // the streamed bubble already entered
+    thread.appendChild(botNode);
     persistCoachThread();
     scrollCoachDown();
   } catch (_) {
@@ -6685,7 +6729,9 @@ async function resendCoach(text, forceTool = false) {
     const botMsg = await buildCoachBotMsg(result);
     if (!botMsg) { pushCoachError('empty', true); coachBusy = false; return; }
     coachThread.push(botMsg);
-    thread.appendChild(renderCoachMessage(botMsg));
+    const botNode = renderCoachMessage(botMsg);
+    if (streamStarted) quiet(botNode.querySelectorAll('.coach-msg'));   // the streamed bubble already entered
+    thread.appendChild(botNode);
     persistCoachThread();
     scrollCoachDown();
   } catch (_) {
@@ -6816,7 +6862,7 @@ function checkStaleInstall() {
 }
 checkStaleInstall();
 
-renderDashboard();
+Promise.resolve(renderDashboard()).then(() => animateTab('Dashboard')).catch(() => {});
 renderHistory();
 backfillCustomRepRanges(); // background — fills in AI rep ranges for any custom exercise missing one
 

@@ -1,0 +1,97 @@
+/* ── Motion layer ────────────────────────────────────────────────────────────
+   All app-wide animation lives here (+ motion.js helpers) so it never collides
+   with palette or layout work. Only transform/opacity are animated (GPU-cheap).
+   Everything is switched off under prefers-reduced-motion at the bottom. */
+:root {
+  --m-ease: cubic-bezier(.2,.8,.2,1);          /* decelerate — entrances */
+  --m-spring: cubic-bezier(.34,1.36,.64,1);    /* slight overshoot — pops/sheets */
+  --m-fast: 160ms; --m-med: 260ms; --m-slow: 420ms;
+}
+
+@keyframes m-fade   { from { opacity:0; } }
+@keyframes m-rise   { from { opacity:0; transform:translateY(10px); } }
+@keyframes m-pop    { 0% { transform:scale(1); } 40% { transform:scale(1.22); } 100% { transform:scale(1.08); } }
+@keyframes m-grow-x { from { transform:scaleX(0); } }
+@keyframes m-in-l   { from { opacity:0; transform:translateX(-24px); } }
+@keyframes m-in-r   { from { opacity:0; transform:translateX(24px); } }
+@keyframes m-msg-l  { from { opacity:0; transform:translate(-8px,6px) scale(.97); } }
+@keyframes m-msg-r  { from { opacity:0; transform:translate(8px,6px) scale(.97); } }
+@keyframes m-scale  { from { opacity:0; transform:scale(.94); } }
+@keyframes m-expand { from { opacity:0; transform:translateY(-6px); } }
+@keyframes m-trophy { 0% { opacity:0; transform:scale(.3) rotate(-20deg); } 60% { opacity:1; transform:scale(1.35) rotate(8deg); } 100% { transform:scale(1) rotate(0); } }
+@keyframes m-spark  { to { opacity:0; transform:translate(var(--dx),var(--dy)) scale(.4); } }
+@keyframes m-badge  { 0% { transform:scale(.6); opacity:0; } 60% { transform:scale(1.12); opacity:1; } 100% { transform:scale(1); } }
+
+/* ── Global: tab switch ── */
+.section.active { animation:m-fade var(--m-fast) ease-out; }
+.m-rise { animation:m-rise var(--m-med) var(--m-ease) both; animation-delay:calc(var(--mi, 0) * 40ms); }
+.tab.active .ti { animation:m-pop var(--m-med) var(--m-spring); animation-fill-mode:none; }
+
+/* ── Global: bottom sheets / modals (enter AND exit, no JS) ── */
+.modal-backdrop {
+  opacity:0;
+  transition:opacity var(--m-med) ease, display var(--m-med) allow-discrete, overlay var(--m-med) allow-discrete;
+}
+.modal-backdrop.open { opacity:1; }
+.modal-backdrop > .modal { transform:translateY(100%); transition:transform var(--m-med) var(--m-ease); }
+.modal-backdrop.open > .modal { transform:translateY(0); }
+@starting-style {
+  .modal-backdrop.open { opacity:0; }
+  .modal-backdrop.open > .modal { transform:translateY(100%); }
+}
+
+/* ── Global: side panels + full-screen overlays — smoother easing, content follows ── */
+#routineLibrary, #libraryDetail, #historyDetail, #exerciseDetail, #splitEditor, #exercisePicker {
+  transition-duration:.32s; transition-timing-function:var(--m-ease);
+}
+#activeWorkout { transition:transform .36s var(--m-ease); }
+#historyDetail.visible > *, #exerciseDetail.visible > *, #libraryDetail.visible > *, #splitEditor.visible > * {
+  animation:m-fade .3s ease-out .08s both;
+}
+
+/* ── Toasts ── */
+#pbToast { transition:opacity var(--m-med) ease, transform .4s var(--m-spring); }
+
+/* ── Plan: bars grow in; week nav slides ── */
+.plan-mfill, .plan-vfill { transform-origin:left center; animation:m-grow-x .6s var(--m-ease) .1s both; }
+.m-week-next { animation:m-in-r var(--m-med) var(--m-ease); }
+.m-week-prev { animation:m-in-l var(--m-med) var(--m-ease); }
+
+/* ── Progress: Data & backup body expands ── */
+.data-disclosure[open] .dd-body { animation:m-expand var(--m-med) var(--m-ease); }
+
+/* ── Coach: messages arrive from their side; cards scale in ── */
+.coach-msg.user { animation:m-msg-r var(--m-med) var(--m-ease); }
+.coach-msg.bot  { animation:m-msg-l var(--m-med) var(--m-ease); }
+.coach-typing   { animation:m-fade var(--m-fast) ease-out; }
+.coach-action, .coach-routine, .coach-suggestion { animation:m-scale .32s var(--m-spring) both; }
+
+/* ── Sign-in ── */
+.auth-overlay.visible .auth-card { animation:m-scale .4s var(--m-ease) both; }
+#authCodeForm, #authForm { animation:m-fade var(--m-med) ease-out; }
+
+/* ── Active workout ── */
+.set-check.m-pop { animation:m-pop .28s var(--m-spring); }
+.set-row.m-new { animation:m-expand var(--m-med) var(--m-ease); }
+.ex-block.m-new { animation:m-rise .32s var(--m-ease); }
+.set-row.pb.pb-new .set-num::before { display:inline-block; animation:m-trophy .55s var(--m-spring); }
+#restBar.visible:not(.done-state):not(.flash) { animation:m-rise var(--m-med) var(--m-ease); }
+
+/* ── Finish summary: sheet slides up, badge pops, sparks for a PB ── */
+#workoutSummary .summary-sheet { transform:translateY(100%); transition:transform .34s var(--m-ease); }
+#workoutSummary.visible .summary-sheet { transform:translateY(0); }
+#workoutSummary.visible .summary-badge { animation:m-badge .5s var(--m-spring) .18s both; }
+#workoutSummary.visible .summary-pb-row { animation:m-rise var(--m-med) var(--m-ease) both; animation-delay:calc(.25s + var(--mi, 0) * 60ms); }
+.m-spark {
+  position:fixed; width:7px; height:7px; border-radius:2px; pointer-events:none; z-index:130;
+  animation:m-spark .8s var(--m-ease) forwards;
+}
+
+/* ── Kill switch: iOS/macOS "Reduce Motion" ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration:1ms !important; animation-iteration-count:1 !important; animation-delay:0s !important;
+    transition-duration:1ms !important; transition-delay:0s !important;
+  }
+  .m-spark { display:none; }
+}
