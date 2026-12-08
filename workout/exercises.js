@@ -252,10 +252,10 @@ export const EXERCISES = [
 export const CATEGORIES = [...new Set(EXERCISES.map(e => e.category))];
 
 export const CATEGORY_COLORS = {
-  Chest: '#f43f5e', Back: '#38bdf8', Shoulders: '#fbbf24',
-  Biceps: '#34d399', Triceps: '#a78bfa', Quads: '#f97316',
-  Hamstrings: '#f472b6', Glutes: '#e879f9', Calves: '#2dd4bf',
-  Core: '#facc15', Cardio: '#60a5fa',
+  Chest: '#dc6075', Back: '#4bafdc', Shoulders: '#dcaf3b',
+  Biceps: '#44bb90', Triceps: '#a791e8', Quads: '#d8742f',
+  Hamstrings: '#e07cb0', Glutes: '#d882e5', Calves: '#41b8a9',
+  Core: '#d9b62e', Cardio: '#6da2e3',
 };
 
 // ── Multi-muscle attribution for compound lifts ──────────────────────────────
