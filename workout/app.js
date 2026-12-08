@@ -4006,10 +4006,35 @@ function historySkeleton() {
     Array.from({ length: 4 }, workoutCardSkeleton).join(''));
 }
 function libRowsSkeleton(n = 8) {
-  return skWrap(Array.from({ length: n }, () => `<div class="lib-row">
+  return Array.from({ length: n }, () => `<div class="lib-row">
     <div class="lib-row-l1">${sk('52%', 14)}${sk('58px', 10, 'margin-left:auto')}</div>
     <div class="lib-row-l2">${sk('38%', 9)}${sk('56px', 16, 'margin-left:auto;border-radius:4px')}</div>
-  </div>`).join(''));
+  </div>`).join('');
+}
+// Library → Exercises: categories start collapsed (dot, name, count, sets/wk, chevron)
+// unless a narrowing filter is on, in which case the group is open with its rows.
+function libExercisesSkeleton(expanded = false) {
+  const head = () => `<button class="lib-group-head" tabindex="-1">
+    ${sk('8px', 8, 'border-radius:50%')}${sk('84px', 10)}${sk('16px', 9)}
+    ${sk('48px', 9, 'margin-left:auto')}${sk('10px', 10, 'margin-left:6px')}
+  </button>`;
+  return skWrap(expanded
+    ? head() + `<div class="lib-group-body">${libRowsSkeleton(5)}</div>` + head()
+    : Array.from({ length: 8 }, head).join(''));
+}
+// Library → Splits: heading, active split with workout-name rows, "Other splits"
+// and "Browse ready-made splits" disclosure rows, then the New split button.
+function libSplitsSkeleton() {
+  const wRow = () => `<div class="sp-w">${sk('14px', 10, 'margin:0 3px')}<div class="tc-main" style="flex:1">${sk('46%', 12)}</div>${sk('44px', 9)}</div>`;
+  const disclose = (w) => `<div class="lib-disclose">${sk(w, 12)}${sk('14px', 9, 'margin-left:auto')}${sk('10px', 10)}</div>`;
+  return skWrap(`
+    <div class="lib-routines-head">${sk('88px', 12)}</div>
+    <div class="sp-card">
+      <div class="sp-head">${sk('42px', 16, 'border-radius:5px')}${sk('40%', 14)}${sk('72px', 10, 'margin-left:auto')}</div>
+      <div class="sp-workouts">${wRow()}${wRow()}${wRow()}${wRow()}</div>
+    </div>
+    ${disclose('96px')}${disclose('170px')}
+    <div class="sp-actions" style="margin-top:12px">${sk('auto', 34, 'flex:1;border-radius:8px')}</div>`);
 }
 
 // ── Dashboard render ──────────────────────────────────────────────────────────
@@ -5344,8 +5369,10 @@ async function renderLibrary() {
   document.querySelectorAll('#libSeg [data-lview]').forEach(b => b.classList.toggle('on', b.dataset.lview === libView));
   const q      = document.getElementById('libSearch').value.trim();
   const libEl0 = document.getElementById('libraryList2');
-  if (libEl0 && !libEl0.children.length && !q)
-    libEl0.innerHTML = libRowsSkeleton(8);
+  if (libView === 'exercises' && libEl0 && !libEl0.children.length && !q)
+    libEl0.innerHTML = libExercisesSkeleton(libFilter !== 'all');
+  const libRt0 = document.getElementById('libRoutines');
+  if (libView === 'splits' && libRt0 && !libRt0.children.length) libRt0.innerHTML = libSplitsSkeleton();
 
   const [all, sessions, { splits, active }] = await Promise.all([getAllExercises(), loadSessions(), getSplitState()]);
   const templates = active?.workouts || [];
