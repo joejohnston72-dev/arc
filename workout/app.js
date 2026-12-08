@@ -3948,17 +3948,68 @@ document.getElementById('streakSave').onclick = async () => {
 };
 
 // ── Skeleton loaders (shown while IndexedDB/stats resolve) ────────────────────
+// Each skeleton reuses the real component's container classes (workout-card,
+// next-card, snap-tile, stats-card, lib-row…) so padding, borders and heights
+// match the loaded UI exactly; only the text/icons are swapped for .sk bars.
+const sk = (w, h = 10, extra = '') => `<span class="sk" style="width:${w};height:${h}px;${extra}"></span>`;
+const skWrap = html => `<div class="sk-wrap" aria-hidden="true">${html}</div>`;
+
+function workoutCardSkeleton() {
+  return `<div class="workout-card">
+    <div class="wc-header">${sk('42%', 14)}${sk('46px', 9)}</div>
+    <div class="wc-meta">${sk('58%', 10)}</div>
+    <div class="wc-exercises">${sk('74px', 18, 'border-radius:5px')}${sk('92px', 18, 'border-radius:5px')}${sk('64px', 18, 'border-radius:5px')}</div>
+  </div>`;
+}
 function skeletonCards(n = 2) {
-  return Array.from({ length: n }, () =>
-    `<div class="skeleton" style="height:78px;margin-bottom:10px;border-radius:var(--radius)"></div>`).join('');
+  return skWrap(Array.from({ length: n }, workoutCardSkeleton).join(''));
+}
+function dashTopSkeleton() {
+  const tile = () => `<div class="snap-tile">
+    ${sk('26px', 26, 'border-radius:8px')}
+    <div>${sk('70%', 15)}${sk('55%', 8, 'margin-top:5px')}</div>
+    ${sk('80%', 8)}
+  </div>`;
+  return skWrap(`
+    <div class="dash-datehead">${sk('120px', 26)}${sk('84px', 10)}</div>
+    <div class="next-card">
+      ${sk('46%', 10, 'margin-bottom:10px')}
+      ${sk('62%', 24, 'margin-bottom:8px')}
+      ${sk('100%', 10, 'margin-bottom:6px')}${sk('72%', 10, 'margin-bottom:14px')}
+      <div class="next-tags">${sk('70px', 20, 'border-radius:5px')}${sk('88px', 20, 'border-radius:5px')}${sk('62px', 20, 'border-radius:5px')}</div>
+      <div class="next-actions">${sk('auto', 52, 'flex:1;border-radius:14px')}${sk('88px', 52, 'border-radius:14px')}</div>
+    </div>
+    <div class="dash-snapshot">${tile()}${tile()}${tile()}</div>`);
 }
 function statsSkeleton() {
-  return `
-    <div class="skeleton" style="height:190px;margin-bottom:12px;border-radius:var(--radius)"></div>
-    <div style="display:flex;gap:8px;margin-bottom:12px">
-      ${Array.from({ length: 5 }, () => '<div class="skeleton" style="flex:1;height:58px"></div>').join('')}
+  const cells = Array.from({ length: 35 }, () => `<div class="cal-cell"></div>`).join('');
+  const monthStat = () => `<div class="month-stat">${sk('48%', 20, 'margin:0 auto 6px')}${sk('60%', 8, 'margin:0 auto')}</div>`;
+  const statBox = () => `<div class="stat-box">${sk('50%', 18, 'margin:0 auto 6px')}${sk('70%', 8, 'margin:0 auto')}</div>`;
+  const prRow = (last) => `<div class="pr-row">
+    <div class="pr-rail">${sk('30px', 30, 'border-radius:9px')}</div>
+    <div class="pr-info" style="${last ? 'padding-bottom:0' : ''}">
+      <div class="pr-l1">${sk('48%', 12)}${sk('40px', 9)}</div>${sk('64%', 9, 'margin-top:6px')}
+    </div></div>`;
+  return skWrap(`
+    <div class="seg">${sk('auto', 34, 'flex:1;border-radius:9px')}${sk('auto', 34, 'flex:1;border-radius:9px;background:none')}</div>
+    <div class="stats-card month-card">
+      <div class="month-nav">${sk('34px', 34, 'border-radius:8px')}${sk('120px', 16)}${sk('34px', 34, 'border-radius:8px')}</div>
+      <div class="month-totals">${monthStat()}${monthStat()}${monthStat()}</div>
+      <div class="cal-dow">${Array.from({ length: 7 }, () => `<span>${sk('8px', 8, 'margin:0 auto')}</span>`).join('')}</div>
+      <div class="cal-grid">${cells}</div>
     </div>
-    <div class="skeleton" style="height:150px;border-radius:var(--radius)"></div>`;
+    <div class="stats-totals">${Array.from({ length: 5 }, statBox).join('')}</div>
+    <div class="stats-card">${sk('34%', 13, 'margin-bottom:14px')}${prRow()}${prRow()}${prRow(true)}</div>`);
+}
+function historySkeleton() {
+  return skWrap(`<div class="month-heading">${sk('110px', 10)}</div>` +
+    Array.from({ length: 4 }, workoutCardSkeleton).join(''));
+}
+function libRowsSkeleton(n = 8) {
+  return skWrap(Array.from({ length: n }, () => `<div class="lib-row">
+    <div class="lib-row-l1">${sk('52%', 14)}${sk('58px', 10, 'margin-left:auto')}</div>
+    <div class="lib-row-l2">${sk('38%', 9)}${sk('56px', 16, 'margin-left:auto;border-radius:4px')}</div>
+  </div>`).join(''));
 }
 
 // ── Dashboard render ──────────────────────────────────────────────────────────
@@ -4242,7 +4293,8 @@ function assignPlanDay(date, templates) {
 async function renderDashboard() {
   const dashTop = document.getElementById('dashTop');
   const recentEl0 = document.getElementById('recentList');
-  if (recentEl0 && !recentEl0.children.length) recentEl0.innerHTML = skeletonCards(1);
+  if (recentEl0 && !recentEl0.children.length) recentEl0.innerHTML = skeletonCards(3);
+  if (dashTop && !dashTop.children.length) dashTop.innerHTML = dashTopSkeleton();
 
   const [{ active }, sessions, streakSettings, bodyLog, nutri] = await Promise.all([
     getSplitState(), loadSessions(), getStreakSettings(), getBodyLog(), getNutritionToday()]);
@@ -4573,7 +4625,7 @@ function openDayChooser(dateStr, list) {
 // ── History render ────────────────────────────────────────────────────────────
 async function renderHistory() {
   const el = document.getElementById('historyList');
-  if (el && !el.children.length) el.innerHTML = skeletonCards(4);  // shimmer while IndexedDB loads
+  if (el && !el.children.length) el.innerHTML = historySkeleton();  // shimmer while IndexedDB loads
   let sessions = await loadSessions();
   document.getElementById('buildRoutinesBtn').style.display = sessions.length ? '' : 'none';
   if (!sessions.length) {
@@ -5276,8 +5328,7 @@ async function renderLibrary() {
   const q      = document.getElementById('libSearch').value.trim();
   const libEl0 = document.getElementById('libraryList2');
   if (libEl0 && !libEl0.children.length && !q)
-    libEl0.innerHTML = Array.from({ length: 8 }, () =>
-      `<div class="skeleton" style="height:56px;margin-bottom:8px;border-radius:14px"></div>`).join('');
+    libEl0.innerHTML = libRowsSkeleton(8);
 
   const [all, sessions, { splits, active }] = await Promise.all([getAllExercises(), loadSessions(), getSplitState()]);
   const templates = active?.workouts || [];
@@ -6762,6 +6813,7 @@ document.getElementById('cpSave').onclick = saveCoachProfileSheet;
 // seedMyRoutinesOnce sees the restored `my-routines-seeded` flag and doesn't
 // re-seed. Cap the wait so we never hang offline; if the pull lands after the
 // cap, re-render then. A brief "restoring…" note reassures during the wait.
+{ const dt = document.getElementById('dashTop'); if (dt) dt.innerHTML = dashTopSkeleton(); }
 if (document.getElementById('recentList')) {
   document.getElementById('recentList').innerHTML =
     `<div style="display:flex;align-items:center;gap:6px;justify-content:center;color:var(--text-muted);font-size:0.8rem;padding:6px 0 12px">${icon('refresh-cw', { size: 13 })} Restoring your data…</div>` + skeletonCards(3);
