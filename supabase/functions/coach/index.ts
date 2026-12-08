@@ -17,11 +17,11 @@
 // (verify_jwt stays ON so only authenticated Arc users can spend the key.)
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
-const DEFAULT_MODEL = 'claude-sonnet-5';
+const DEFAULT_MODEL = 'claude-haiku-5-5';
 // The model is chosen HERE, never by the caller, so nobody can point the key at
 // a pricier model. Override with the COACH_MODEL secret.
 const MODEL = Deno.env.get('COACH_MODEL') || DEFAULT_MODEL;
-const MAX_TOKENS = 8192;
+const MAX_TOKENS = 16000;   // adaptive thinking counts toward this
 const MAX_BODY_BYTES = 400_000;
 
 // verify_jwt alone is NOT enough: the public anon key in shared/supabase.js is
@@ -48,13 +48,22 @@ async function authorisedUser(req: Request): Promise<{ id: string; email?: strin
   }
 }
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+// Only the app's own origin may call this from a browser (was '*'). Override
+// with ALLOWED_ORIGINS (comma-separated), e.g. to add http://localhost:8000.
+const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || 'https://joejohnston72-dev.github.io')
+  .split(',').map((o) => o.trim()).filter(Boolean);
 
-function json(obj: unknown, status = 200): Response {
+function corsFor(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin') || '';
+  return {
+    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  };
+}
+
+function json(obj: unknown, status: number, CORS: Record<string, string>): Response {
   return new Response(JSON.stringify(obj), {
     status,
     headers: { ...CORS, 'content-type': 'application/json' },
@@ -62,27 +71,29 @@ function json(obj: unknown, status = 200): Response {
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
+  const CORS = corsFor(req);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, CORS);
 
   const key = Deno.env.get('ANTHROPIC_API_KEY');
   // No server key configured → tell the client so it can fall back to a
   // user-pasted key instead of surfacing a hard error.
-  if (!key) return json({ error: 'proxy_unconfigured' }, 501);
+  if (!key) return json({ error: 'proxy_unconfigured' }, 501, CORS);
 
-  if (!(await authorisedUser(req))) return json({ error: 'unauthorized' }, 401);
+  if (!(await authorisedUser(req))) return json({ error: 'unauthorized' }, 401, CORS);
 
   let payload: Record<string, unknown>;
   try {
     const raw = await req.text();
-    if (raw.length > MAX_BODY_BYTES) return json({ error: 'too_large' }, 413);
+    if (raw.length > MAX_BODY_BYTES) return json({ error: 'too_large' }, 413, CORS);
     payload = JSON.parse(raw);
   } catch {
-    return json({ error: 'bad_request' }, 400);
+    return json({ error: 'bad_request' }, 400, CORS);
   }
 
   // Clamp max_tokens into a sane band; default generous so long splits/answers
-  // don't truncate (a common cause of cut-off replies before).
+  // don't truncate. system/messages may carry cache_control blocks (prompt
+  // caching) — passed through as-is.
   const wantedMax = Number(payload.max_tokens) || MAX_TOKENS;
   const max_tokens = Math.min(Math.max(wantedMax, 256), MAX_TOKENS);
 
@@ -115,7 +126,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
         continue;
       }
-      return json({ error: 'upstream_unreachable' }, 502);
+      return json({ error: 'upstream_unreachable' }, 502, CORS);
     }
     if ((res.status === 429 || res.status === 529) && attempt < 2) {
       await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
@@ -131,7 +142,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     } catch {
       try { detail = await res!.text(); } catch { /* ignore */ }
     }
-    return json({ error: 'upstream', status: res?.status ?? 0, detail }, res?.status ?? 502);
+    return json({ error: 'upstream', status: res?.status ?? 0, detail }, res?.status ?? 502, CORS);
   }
 
   // Pipe Anthropic's SSE straight through to the browser.
