@@ -1352,6 +1352,25 @@
     #secLibrary[data-lview="splits"] #libExPane,
     #secLibrary[data-lview="exercises"] #libSplitPane { display:none; }
 
+    /* Library tidy-up — collapsed by default (disclosure rows + category accordions) */
+    .lib-disclose { display:flex; align-items:center; gap:8px; width:100%; background:none; border:0;
+      border-bottom:1px solid var(--border); padding:13px 2px; color:var(--text); font-size:0.88rem; font-weight:700;
+      text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .lib-disclose:active { opacity:.7; }
+    .lib-disclose .ld-label { flex:1; min-width:0; }
+    .lib-disclose .ld-meta { font-size:0.72rem; font-weight:600; color:var(--text-muted); }
+    .lib-disclose .ld-chev { display:inline-flex; color:var(--text-muted); transition:transform .2s ease; }
+    .lib-disclose[aria-expanded="true"] .ld-chev { transform:rotate(90deg); }
+    .lib-browse { margin-top:0; }
+    .lib-browse .ld-label { color:var(--train); }
+    button.lib-group-head { width:100%; background:none; border:0; border-bottom:1px solid var(--border); color:inherit;
+      padding:13px 2px; margin:0; cursor:pointer; text-align:left; -webkit-tap-highlight-color:transparent; }
+    button.lib-group-head:active { opacity:.7; }
+    .lib-group-count { font-size:0.72rem; color:var(--text-muted); }
+    .lib-group-head .ld-chev { display:inline-flex; color:var(--text-muted); transition:transform .2s ease; margin-left:6px; }
+    .lib-group-head[aria-expanded="true"] .ld-chev { transform:rotate(90deg); }
+    .lib-group-body { padding-bottom:6px; }
+
     /* ══ REDESIGN: PR timeline ══ */
     .pr-row { display:flex; gap:12px; }
     .pr-rail { display:flex; flex-direction:column; align-items:center; flex:0 0 auto; }
@@ -1734,6 +1753,8 @@
     .auth-btn:disabled { opacity:0.6; }
     .auth-btn.ghost { background:none; color:var(--text-muted); margin-top:8px; }
   </style>
+  <!-- Motion layer last so it can refine the inline transitions above -->
+  <link rel="stylesheet" href="motion.css">
 </head>
 <body>
   <!-- Auth overlay (self-contained login; no more redirect to the retired hub) -->
@@ -1812,8 +1833,6 @@
     </div>
     <div id="libSplitPane">
       <div id="libRoutines"></div>
-      <div class="lib-routines-divider">Ready-made splits</div>
-      <div id="libReady"></div>
     </div>
     <div id="libExPane">
       <div class="lib-search-wrap">

@@ -33,6 +33,8 @@ const PRECACHE = [
   './workout/exportData.js',
   './workout/categorize.js',
   './workout/workingSet.js',
+  './workout/motion.js',
+  './workout/motion.css',
   './workout/manifest.json',
   './workout/icon.png',
 ];
