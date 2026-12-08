@@ -3774,8 +3774,8 @@ function splitFitTag(split, userTotal) {
   return { cls: 'split-fit-best', label: 'Best fit', border: 'var(--green)' };
 }
 
-// Ready-made splits. Renders into the Split Library overlay, or inline into the
-// Library tab's Splits menu (`containerId` = 'libReady').
+// Ready-made splits. Renders into the Split Library overlay (opened from the
+// Library tab's "Browse ready-made splits" row, among others).
 async function renderLibraryList(containerId = 'libraryList') {
   const sessions = await loadSessions();
   const { rows } = weeklySetsByCategory(sessions);
@@ -4979,6 +4979,8 @@ function sparklineSVG(vals, { w = 52, h = 16, stroke = 1.6, color = 'var(--blue)
 }
 
 // ── Your splits (Library tab) ─────────────────────────────────────────────────
+let libOthersOpen = false;          // Library → "Other splits" disclosure
+const libOpenCats = new Set();      // Library → expanded exercise categories
 function renderYourSplits(el, splits, active, sessions) {
   const next = nextWorkout(active, sessions);
   const others = splits.filter(sp => sp !== active);
@@ -4995,7 +4997,6 @@ function renderYourSplits(el, splits, active, sessions) {
             <span class="tc-num">${i + 1}</span>
             <div class="tc-main">
               <div class="tc-name">${esc(w.name)}${next && w.id === next.workout.id ? '<span class="tc-next-badge">Next</span>' : ''}</div>
-              <div class="tc-ex">${w.exercises.map(e => esc(e.name)).join(' · ')}</div>
             </div>
             <span class="tc-when">${agoTxt(next?.lastTsById.get(w.id))}</span>
           </div>`).join('') || '<div class="routines-empty">No workouts yet — tap the split to add some.</div>'}
@@ -5015,12 +5016,28 @@ function renderYourSplits(el, splits, active, sessions) {
       <span class="section-heading" style="margin:0">Your splits</span>
     </div>
     ${activeHTML}
-    ${others.length ? `<div class="lib-routines-divider" style="margin-top:14px">Other splits</div>${othersHTML}` : ''}
-    <div class="sp-actions">
+    ${others.length ? `
+      <button class="lib-disclose" id="spOthersToggle" aria-expanded="${libOthersOpen}">
+        <span class="ld-label">Other splits</span><span class="ld-meta">${others.length}</span>
+        <span class="ld-chev">${icon('chevron-right', { size: 14 })}</span>
+      </button>
+      <div id="spOthers"${libOthersOpen ? '' : ' hidden'}>${othersHTML}</div>` : ''}
+    <button class="lib-disclose lib-browse" id="spBrowse">
+      <span class="ld-label">Browse ready-made splits</span><span class="ld-meta">${ROUTINE_LIBRARY.length}</span>
+      <span class="ld-chev">${icon('chevron-right', { size: 14 })}</span>
+    </button>
+    <div class="sp-actions" style="margin-top:12px">
       <button class="new-routine-btn" id="spNew">${icon('plus', { size: 15 })} New split</button>
     </div>`;
 
   el.querySelector('#spNew').onclick = createSplit;
+  el.querySelector('#spBrowse').onclick = openSplitLibrary;
+  const othersToggle = el.querySelector('#spOthersToggle');
+  if (othersToggle) othersToggle.onclick = () => {
+    libOthersOpen = !libOthersOpen;
+    othersToggle.setAttribute('aria-expanded', libOthersOpen);
+    el.querySelector('#spOthers').hidden = !libOthersOpen;
+  };
   el.querySelectorAll('.sp-card').forEach(card => card.onclick = () => openSplitEditor(card.dataset.split));
   el.querySelectorAll('.sp-w').forEach(row => row.onclick = e => {
     e.stopPropagation();
@@ -5300,7 +5317,6 @@ async function renderLibrary() {
     // tap a split's header to edit it. Only one split is active at a time.
     // Ready-made splits follow in the same menu.
     renderYourSplits(document.getElementById('libRoutines'), splits, active, sessions);
-    renderLibraryList('libReady');
     return;
   }
 
@@ -5332,6 +5348,8 @@ async function renderLibrary() {
 
   const groups = {};
   filtered.forEach(e => (groups[e.category] = groups[e.category] || []).push(e));
+  // Categories start collapsed; a search, a narrowing filter, or a single group opens them all.
+  const autoOpen = !!q || libFilter !== 'all' || Object.keys(groups).length === 1;
 
   el.innerHTML = Object.entries(groups).map(([cat, exs]) => {
     // logged rows first (most-recent first), then never-logged.
@@ -5342,14 +5360,25 @@ async function renderLibrary() {
       return a.name.localeCompare(b.name);
     });
     const setsLbl = setsByCat[cat] ? `<span class="lib-group-sets">${Math.round(setsByCat[cat])} sets/wk</span>` : '';
+    const open = autoOpen || libOpenCats.has(cat);
     return `
-      <div class="lib-group-head">
+      <button class="lib-group-head" data-cat="${esc(cat)}" aria-expanded="${open}">
         <span class="ex-cat-dot" style="background:${CATEGORY_COLORS[cat] || '#8e8e9a'}"></span>
-        <span class="lib-group-name">${esc(cat)}</span>${setsLbl}
-      </div>
-      ${rows.map(e => libraryRow(e, stats.get(e.name))).join('')}`;
+        <span class="lib-group-name">${esc(cat)}</span>
+        <span class="lib-group-count">${exs.length}</span>${setsLbl || '<span style="margin-left:auto"></span>'}
+        <span class="ld-chev">${icon('chevron-right', { size: 14 })}</span>
+      </button>
+      <div class="lib-group-body"${open ? '' : ' hidden'}>${rows.map(e => libraryRow(e, stats.get(e.name))).join('')}</div>`;
   }).join('');
 
+  el.querySelectorAll('.lib-group-head').forEach(head => {
+    head.onclick = () => {
+      const cat = head.dataset.cat, open = head.getAttribute('aria-expanded') !== 'true';
+      if (open) libOpenCats.add(cat); else libOpenCats.delete(cat);
+      head.setAttribute('aria-expanded', open);
+      head.nextElementSibling.hidden = !open;
+    };
+  });
   el.querySelectorAll('.lib-row').forEach(item => {
     item.onclick = () => openExerciseDetail(item.dataset.cue);
   });
