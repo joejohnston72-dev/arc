@@ -571,6 +571,7 @@ const TAB_MOTION = {
   Plan:      { items: '#planBody > *, #planBody .day-list > *' },
   Stats:     { items: '#statsBody > *, #statsBody .stat-box, #historyList > *', nums: '.stat-val' },
   Coach:     { items: '.coach-head, .coach-chip' },
+  Library:   { items: '#libRoutines > *, #libExPane .lib-group-head' },
 };
 function animateTab(tab) {
   const m = TAB_MOTION[tab], sec = document.getElementById('sec' + tab);
@@ -5130,6 +5131,7 @@ function renderYourSplits(el, splits, active, sessions) {
     libOthersOpen = !libOthersOpen;
     othersToggle.setAttribute('aria-expanded', libOthersOpen);
     el.querySelector('#spOthers').hidden = !libOthersOpen;
+    if (libOthersOpen) flash(el.querySelector('#spOthers'), 'm-open');
   };
   el.querySelectorAll('.sp-card').forEach(card => card.onclick = () => openSplitEditor(card.dataset.split));
   el.querySelectorAll('.sp-w').forEach(row => row.onclick = e => {
@@ -5377,7 +5379,7 @@ document.getElementById('libSeg').addEventListener('click', e => {
   if (!b || b.dataset.lview === libView) return;
   libView = b.dataset.lview;
   try { localStorage.setItem('arc-lib-view', libView); } catch (_) {}
-  renderLibrary();
+  Promise.resolve(renderLibrary()).then(() => animateTab('Library')).catch(() => {});
 });
 
 async function renderLibrary() {
@@ -5469,6 +5471,7 @@ async function renderLibrary() {
       if (open) libOpenCats.add(cat); else libOpenCats.delete(cat);
       head.setAttribute('aria-expanded', open);
       head.nextElementSibling.hidden = !open;
+      if (open) flash(head.nextElementSibling, 'm-open');
     };
   });
   el.querySelectorAll('.lib-row').forEach(item => {
