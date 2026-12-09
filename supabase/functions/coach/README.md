@@ -13,7 +13,10 @@ supabase functions deploy coach                            # verify_jwt stays ON
 ```
 
 Optional: `supabase secrets set COACH_MODEL=...` to change the model (default
-`claude-sonnet-5`). The caller can no longer choose it.
+`claude-haiku-5-5`). The caller can no longer choose it.
+
+Optional: `supabase secrets set ALLOWED_ORIGINS=https://joejohnston72-dev.github.io,http://localhost:8000`
+— browser origins allowed by CORS (default: the GitHub Pages origin only).
 
 - **verify_jwt is left ON** (the default), but that alone is not enough: the
   public anon key is itself a valid JWT. The function also asks Supabase Auth
@@ -26,7 +29,8 @@ Optional: `supabase secrets set COACH_MODEL=...` to change the model (default
 ## Behaviour
 
 - Holds the Anthropic key server-side (`ANTHROPIC_API_KEY`).
-- Clamps `max_tokens` to 256–8192 (default 8192) so long answers/splits don't truncate.
+- Clamps `max_tokens` to 256–16000 (default 16000; adaptive thinking counts toward it).
+- Passes `cache_control` blocks through: the app caches tools + instructions + exercise library, the lifter data, and the chat history (3 breakpoints).
 - Retries transient upstream errors (429/529, network) up to twice before streaming.
 - If the secret is missing it returns `{ "error": "proxy_unconfigured" }` (501),
   which the client treats as a signal to fall back to a user-pasted key.

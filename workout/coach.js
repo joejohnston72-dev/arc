@@ -10,8 +10,7 @@ import { CATEGORIES, muscleContributions } from './exercises.js';
 import { buildRecords, computeStreak } from './achievements.js';
 import { workingSetsOf, workingSessions } from './workingSet.js';
 import { lifetimeTotals, exerciseFrequency, weeklySetsByCategory } from './stats.js';
-
-const MODEL = 'claude-sonnet-5';
+import { buildCoachBody } from './coachWire.js';
 
 // Server-side streaming proxy (Supabase Edge Function). Preferred transport — no
 // per-user key, streamed, retried. Derived from SUPABASE_URL so it's never stale.
@@ -295,9 +294,14 @@ export function buildCoachContext(sessions, split, records, streak, allExercises
   const { profile = null, body = null, nutrition = null } = extra || {};
   const byCat = {};
   for (const e of allExercises) (byCat[e.category] ||= []).push(e.name);
-  const allowed = Object.entries(byCat)
+  let allowed = Object.entries(byCat)
     .map(([cat, names]) => `${cat}: ${names.join(', ')}`)
     .join('\n');
+  const customs = allExercises.filter(e => e.custom).map(e => e.name);
+  if (customs.length) allowed += `\nUser-created (custom): ${customs.join(', ')}`;
+  const othersText = (split?.others || []).slice(0, 8).map(o =>
+    `- "${o.name}": ${o.workouts.map(w => `${w.name} (${w.exercises.map(e => e.name).join(', ')})`).join('; ')}`
+  ).join('\n');
 
   const lt = lifetimeTotals(sessions);
   const freq = exerciseFrequency(sessions).slice(0, 20);
@@ -423,10 +427,9 @@ export function buildCoachContext(sessions, split, records, streak, allExercises
     ? `Today so far: ${nutrition.kcal} kcal${nutrition.goal ? ` / ${nutrition.goal} goal` : ''}${nutrition.protein != null ? `, ${nutrition.protein}g protein` : ''}.`
     : '';
 
-  return `You are an expert strength & hypertrophy coach and training assistant living inside the user's workout app. The user is an experienced lifter in the UK — all weights are in KILOGRAMS (kg), never pounds or dollars.
-
-TODAY: ${todayStr}. Compute any relative dates ("last week", "yesterday") from this.
-${profileText ? `\nATHLETE PROFILE (their persisted goals & constraints — honour these in every answer; if something material is missing or changes, save it with set_coach_profile)\n${profileText}\n` : '\n(No saved athlete profile yet. When the user reveals a lasting goal, injury, equipment limit, or preference, capture it with set_coach_profile so you remember it next time.)\n'}${prioritiesText ? `\nTRAINING PRIORITIES (USER-SET — these OVERRIDE your own volume/recovery inference. The user has told you which muscles to emphasise and which to hold. Do NOT add volume to an "ease off" group just because it reads as rested or under-target, and don't push a group they didn't prioritise ahead of one they did.)\n${prioritiesText}\n` : ''}
+  // Two system blocks, each a prompt-cache breakpoint (see coachWire.js): the
+  // stable instructions + exercise library first, the lifter's live data after.
+  const instructions = `You are an expert strength & hypertrophy coach and training assistant living inside the user's workout app. The user is an experienced lifter in the UK — all weights are in KILOGRAMS (kg), never pounds or dollars.
 
 VOICE — technical & precise, always explain the why
 - You are the ARC coach: an experienced strength coach with a sports-science bent. Confident, precise, never padded, never hype.
@@ -452,7 +455,7 @@ PROGRAMMING PRINCIPLES (apply, don't lecture)
 - Progressive overload with autoregulation: prescribe top sets around RIR 1–3 (leave a rep or two in reserve on most working sets); push closer to failure only on the last set of isolation work. Reference RIR/RPE when it clarifies a load call.
 - Weekly volume landmarks per muscle: roughly MEV ~8–10 hard sets, productive MAV ~12–18, MRV ~20+ before recovery suffers — for DIRECT hard sets. TRAINING BALANCE counts EFFECTIVE sets (direct + fractional carryover from compounds), so each muscle carries its own target band, printed on its line; carryover-heavy groups (triceps, biceps, glutes, hamstrings) sit lower because their number already includes work done by other lifts. Judge each group against its own band, never a blanket 10–20.
 - Plateau protocol for a STALLED lift: try in order — small load/rep bump, an added set, a rep-range or variation change, then a short deload (~40–50% volume for a week) if fatigue is the cause. Pick one and say why.
-- Respect the ATHLETE PROFILE above: never program a movement listed under injuries/avoid, keep within their equipment and days/week, and bias toward their stated goal.
+- Respect the ATHLETE PROFILE (in the lifter data): never program a movement listed under injuries/avoid, keep within their equipment and days/week, and bias toward their stated goal.
 
 ACTIONS YOU CAN TAKE (make real changes in the app)
 - set_coach_profile — save/update the lifter's persistent profile (goal, experience, days/week, equipment, injuries, dislikes/preferences, bodyweight) whenever they tell you a lasting fact. This is your memory across chats; send only the fields that changed.
@@ -465,13 +468,21 @@ Call these when the user clearly asks. Do it, then confirm briefly in text. Don'
 APP CAPABILITIES (for "how do I…" questions)
 ${APP_CAPABILITIES}
 
+BUILDING WORKOUTS & SPLITS FROM THE APP'S DATA
+- Build from what the user already has: exercises in ALLOWED EXERCISES (their library, custom ones included), workouts in their ACTIVE SPLIT and OTHER SAVED SPLITS, and the lifts in their history with known working weights. Reuse their exact exercise names so history, PBs and ghosts carry over.
+- You may suggest NEW exercises when they genuinely add something (a missing movement pattern, an injury-friendly swap, variety they asked for). Put them straight into draft_workout / draft_split — the app adds any exercise not in the library as a custom one automatically. Name each new one in your text ("new: Zercher Squat") with one clause on why. Use add_library_exercises only when they want exercises added without a workout.
+- One tool per reply. Keep the text short when a card carries the detail.
+
 DRAFTING RULES
-- Only use exercise names from the ALLOWED EXERCISES list below (close/fuzzy is fine — the app remaps; anything genuinely new becomes a custom exercise).
+- Use names from ALLOWED EXERCISES (close/fuzzy is fine — the app remaps); anything genuinely new becomes a custom exercise.
 - Respect any equipment, time, or injury constraints the user states.
 - Sensible defaults: main compounds 3–4 working sets of 5–8 reps, rest 120–180s; accessories/isolation 3 sets of 8–15 reps, rest 60–90s. Add 1–2 warmup sets (type "warmup") on the first heavy compound. Prioritise compounds first. For Cardio, set reps = minutes and weight = 0. Use the user's recent working weights (below) as the starting target where known.
 
-ALLOWED EXERCISES
-${allowed}
+ALLOWED EXERCISES (their library)
+${allowed}`;
+  const lifterData = `LIFTER DATA (live from the app)
+TODAY: ${todayStr}. Compute any relative dates ("last week", "yesterday") from this.
+${profileText ? `\nATHLETE PROFILE (their persisted goals & constraints — honour these in every answer; if something material is missing or changes, save it with set_coach_profile)\n${profileText}\n` : '\n(No saved athlete profile yet. When the user reveals a lasting goal, injury, equipment limit, or preference, capture it with set_coach_profile so you remember it next time.)\n'}${prioritiesText ? `\nTRAINING PRIORITIES (USER-SET — these OVERRIDE your own volume/recovery inference. The user has told you which muscles to emphasise and which to hold. Do NOT add volume to an "ease off" group just because it reads as rested or under-target, and don't push a group they didn't prioritise ahead of one they did.)\n${prioritiesText}\n` : ''}
 
 THIS LIFTER
 Lifetime: ${lt.workouts} workouts, ${lt.hours.toFixed(0)}h trained, ${(lt.volume/1000).toFixed(1)} tonnes lifted. Current streak: ${streak.weeks} week(s) (${streak.thisWeekCount}/${streak.target} this week)${streak.pausedNow ? ' — the user is/was unwell this week, so the streak is paused (illness never breaks it); prioritise recovery over training' : ''}.
@@ -494,9 +505,10 @@ ${topLines || '- (no history yet)'}
 RECENT SESSIONS
 ${recent || '- (none yet)'}
 
-ACTIVE SPLIT${split ? ` — "${split.name}" (workouts in rotation order)` : ''}
+ACTIVE SPLIT${split?.name ? ` — "${split.name}" (workouts in rotation order)` : ''}
 ${routines || '- (no active split yet)'}
-${nextBlock ? `\nNEXT IN YOUR SPLIT (computed from split order + what you last logged — trust this for "what should I train today"; draft it, progressed)\n${nextBlock}` : ''}`;
+${othersText ? `\nOTHER SAVED SPLITS (not active — reuse their workouts when relevant)\n${othersText}\n` : ''}${nextBlock ? `\nNEXT IN YOUR SPLIT (computed from split order + what you last logged — trust this for "what should I train today"; draft it, progressed)\n${nextBlock}` : ''}`;
+  return [instructions, lifterData];
 }
 
 // Assemble everything callers need for a request. Convenience wrapper.
@@ -573,25 +585,6 @@ export async function validateRoutine(routine, { getAllExercises, guessCategory 
   return out;
 }
 
-// The Messages API requires the first message to be role 'user' and generally
-// dislikes empty content — malformed histories were a source of silent 400s on
-// custom prompts. Normalise: drop leading non-user + empties, merge consecutive
-// same-role turns, keep only the last ~20 turns.
-function sanitizeMessages(msgs) {
-  const out = [];
-  for (const m of (msgs || [])) {
-    const content = String(m?.content ?? '').trim();
-    if (!content) continue;
-    if (!out.length && m.role !== 'user') continue;
-    if (out.length && out[out.length - 1].role === m.role) {
-      out[out.length - 1].content += '\n\n' + content;
-    } else {
-      out.push({ role: m.role, content });
-    }
-  }
-  return out.slice(-20);
-}
-
 // ── The API call ──────────────────────────────────────────────────────────────
 // apiMessages: [{role:'user'|'assistant', content:string}]
 // onDelta(textChunk): optional — called with incremental text as it streams in.
@@ -601,23 +594,13 @@ function sanitizeMessages(msgs) {
 // fall back to a direct browser call with the user-pasted key whenever the proxy
 // is missing/misconfigured or errors. Both transports stream Anthropic SSE and
 // are parsed by the same reader, so the two paths behave identically downstream.
-export async function callCoach({ apiMessages, system, forceTool = false, getKey, onDelta }) {
-  const messages = sanitizeMessages(apiMessages);
-  if (!messages.length) return { error: 'api', detail: 'no message' };
+export const COACH_TOOLS = [DRAFT_WORKOUT_TOOL, DRAFT_SPLIT_TOOL, ADD_EXERCISES_TOOL, EDIT_WORKOUT_TOOL,
+                            LOG_WORKOUTS_TOOL, SET_PROFILE_TOOL];
 
-  const body = {
-    model: MODEL,
-    max_tokens: forceTool ? 4096 : 8192,   // generous — long answers/splits were getting cut off at 4096
-    system,
-    tools: [DRAFT_WORKOUT_TOOL, ADD_EXERCISES_TOOL, LOG_WORKOUTS_TOOL, EDIT_WORKOUT_TOOL, DRAFT_SPLIT_TOOL,
-            SET_PROFILE_TOOL],
-    // forceTool may be a boolean (legacy → draft_workout) or a specific tool name.
-    tool_choice: forceTool
-      ? { type: 'tool', name: (typeof forceTool === 'string' && forceTool !== '1') ? forceTool : 'draft_workout' }
-      : { type: 'auto' },
-    stream: true,
-    messages,
-  };
+// tools: the subset this call may use ([] = text only, e.g. short set notes).
+export async function callCoach({ apiMessages, system, forceTool = false, tools = COACH_TOOLS, getKey, onDelta }) {
+  const body = buildCoachBody({ apiMessages, system, tools, forceTool });
+  if (!body) return { error: 'api', detail: 'no message' };
 
   const usable = r => r && !r.error && (r.text || r.tool);
 
@@ -735,7 +718,7 @@ async function streamRequest({ url, headers, body, onProgress }) {
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = '', text = '', stop = null;
-  const tool = { name: null, jsonBuf: '' };
+  const tool = { name: null, index: -1, jsonBuf: '' };
 
   try {
     for (;;) {
@@ -752,10 +735,10 @@ async function streamRequest({ url, headers, body, onProgress }) {
         if (!payload || payload === '[DONE]') continue;
         let evt; try { evt = JSON.parse(payload); } catch (_) { continue; }
         if (evt.type === 'content_block_start' && evt.content_block?.type === 'tool_use') {
-          tool.name = evt.content_block.name;
+          if (!tool.name) { tool.name = evt.content_block.name; tool.index = evt.index; }
         } else if (evt.type === 'content_block_delta') {
           if (evt.delta?.type === 'text_delta') { text += evt.delta.text; onProgress(evt.delta.text); }
-          else if (evt.delta?.type === 'input_json_delta') { tool.jsonBuf += evt.delta.partial_json || ''; onProgress(''); }
+          else if (evt.delta?.type === 'input_json_delta' && evt.index === tool.index) { tool.jsonBuf += evt.delta.partial_json || ''; onProgress(''); }
         } else if (evt.type === 'message_delta' && evt.delta?.stop_reason) {
           stop = evt.delta.stop_reason;
         } else if (evt.type === 'error') {

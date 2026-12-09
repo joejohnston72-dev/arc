@@ -1644,7 +1644,7 @@ async function maybeAutoCoachNote(ei) {
 
   showCoachNoteBubble(ei, '', true);   // transient "Coach is noting…" bubble
   let res;
-  try { res = await callCoach({ apiMessages: [{ role: 'user', content: prompt }], system, getKey: coachGetKey }); }
+  try { res = await callCoach({ apiMessages: [{ role: 'user', content: prompt }], system, tools: [], getKey: coachGetKey }); }
   catch (_) { res = { error: 'network' }; }
 
   const note = (res?.text || '').replace(/\s+/g, ' ').trim().replace(/^["']|["']$/g, '').slice(0, 140);
@@ -3597,11 +3597,14 @@ async function getActiveWorkouts() {
 // What the coach sees: the active split, its order, and the computed next
 // workout (the coach never re-derives rotation itself).
 async function getSplitContext() {
-  const [{ active }, sessions] = await Promise.all([getSplitState(), loadSessions()]);
-  if (!active) return null;
+  const [{ splits, active }, sessions] = await Promise.all([getSplitState(), loadSessions()]);
+  // Other saved splits too, so the coach can reuse workouts the user already built.
+  const others = splits.filter(s => s !== active)
+    .map(s => ({ name: s.name, workouts: s.workouts.map(w => ({ name: w.name, exercises: w.exercises || [] })) }));
+  if (!active) return others.length ? { name: null, workouts: [], nextId: null, lastTs: {}, others } : null;
   const nx = nextWorkout(active, sessions);
   return { name: active.name, workouts: active.workouts, nextId: nx?.workout.id || null,
-           lastTs: nx ? Object.fromEntries(nx.lastTsById) : {} };
+           lastTs: nx ? Object.fromEntries(nx.lastTsById) : {}, others };
 }
 // Normalise a workout's exercises to the stored template contract.
 function workoutExercises(exercises, { keepAll = true } = {}) {
@@ -5836,7 +5839,7 @@ async function loadCoachThread() {
   return coachThread;
 }
 // Persist only the last ~40 turns — the API already sends just the recent window
-// (sanitizeMessages slices to 20), so keeping the whole history forever only bloats
+// (sanitizeMessages in coachWire.js keeps 16), so keeping the whole history forever only bloats
 // the IndexedDB/cloud row. Trim in place so the in-memory thread matches what's saved.
 const COACH_THREAD_CAP = 40;
 function persistCoachThread() {
@@ -6626,6 +6629,22 @@ async function buildCoachSystem() {
   }
 }
 
+// Thread → API messages. Error bubbles are UI-only (sending them made the model
+// read its own "something went wrong" as a reply). Card-only replies become a
+// compact summary — text plus what the card held — so follow-ups ("swap the
+// curls on day 2") have context without resending whole set lists.
+function coachApiMessages() {
+  const exNames = r => (r.exercises || []).map(e => e.name).join(', ');
+  return coachThread.filter(m => !m.error).map(m => {
+    if (m.role !== 'assistant') return { role: 'user', content: m.text };
+    const card = m.routine ? `[Drafted workout "${m.routine.name}": ${exNames(m.routine)}]`
+      : m.split ? `[Drafted split "${m.split.name}": ${(m.split.routines || []).map(r => `${r.name} (${exNames(r)})`).join('; ')}]`
+      : m.suggestion ? `[Suggested edit to "${m.suggestion.workout}"]`
+      : m.action ? `[${m.action.title}]` : '';
+    return { role: 'assistant', content: [m.text, card].filter(Boolean).join('\n') };
+  });
+}
+
 async function sendCoach(text, forceTool = false) {
   if (coachBusy) return;
   text = text.trim();
@@ -6673,15 +6692,7 @@ async function sendCoach(text, forceTool = false) {
 
   try {
     const system = await buildCoachSystem();
-    const apiMessages = coachThread.map(m =>
-      m.role === 'assistant'
-        ? { role: 'assistant', content: m.text
-            || (m.routine ? `[Drafted workout: ${m.routine.name}]` : '')
-            || (m.split ? `[Drafted split: ${m.split.name} — ${(m.split.routines||[]).map(r=>r.name).join(', ')}]` : '')
-            || (m.action ? `[${m.action.title}]` : '')
-            || '' }   // empty → dropped by sanitizeMessages (no more '…' placeholders)
-        : { role: 'user', content: m.text }
-    );
+    const apiMessages = coachApiMessages();
     const result = await callCoach({ apiMessages, system, forceTool, getKey: coachGetKey, onDelta });
     typing.remove();
     streamMsg.remove();   // re-rendered properly below (with cards/markup)
@@ -6825,14 +6836,7 @@ async function resendCoach(text, forceTool = false) {
 
   try {
     const system = await buildCoachSystem();
-    const apiMessages = coachThread
-      .filter(m => !m.error)
-      .map(m => m.role === 'assistant'
-        ? { role: 'assistant', content: m.text
-            || (m.routine ? `[Drafted workout: ${m.routine.name}]` : '')
-            || (m.split ? `[Drafted split: ${m.split.name}]` : '')
-            || (m.action ? `[${m.action.title}]` : '') || '' }
-        : { role: 'user', content: m.text });
+    const apiMessages = coachApiMessages();
     const result = await callCoach({ apiMessages, system, forceTool, getKey: coachGetKey, onDelta });
     typing.remove(); streamMsg.remove();
     if (result.error) { pushCoachError(result.error, true, result.detail); coachBusy = false; return; }
