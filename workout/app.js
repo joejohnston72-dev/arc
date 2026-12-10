@@ -9,6 +9,7 @@ import { nextWorkout, buildSplitsFromTemplates, copyExercises, sessionTs, pruneW
 import { buildRecords, sessionPBs, e1RM,
          getStreakSettings, saveStreakSettings, computeStreak, computeMilestones, currentIllness } from './achievements.js';
 import { asWorkingSet, workingSetsOf, workingSessions } from './workingSet.js';
+import { weightNudge } from './weightNudge.js';
 import { lifetimeTotals, weeklyVolumeHTML, muscleBalanceHTML,
          exerciseFrequency, progressionHTML, monthlyViewHTML, weeklySetsByCategory } from './stats.js';
 import { assembleContext, callCoach, validateRoutine, normName } from './coach.js';
@@ -1456,38 +1457,20 @@ function nextSetCarryWeight(set, next) {
   return set.weight || 0;
 }
 
-// Rule-based in-set nudge: after a working set, if reps landed at/above the top
-// of the target range, suggest a load bump for the next set (or a cut if below
-// the bottom). Renders a small tap-to-apply arrow on the next set's weight cell.
+// Between-set weight pointer: after a working set, a tap-to-apply ▲/▼ on the
+// next set's weight. Deterministic maths in weightNudge.js — no AI, and it
+// ignores AI/coach-sourced ranges so the plan's own reps set the target.
 function maybeSetNudge(ei, ex, set, next, nextRow, lt) {
   // One live suggestion at a time — clear any stale nudges in this exercise.
   awBody.querySelector(`.sets-body[data-ei="${ei}"]`)?.querySelectorAll('.set-nudge').forEach(n => n.remove());
   if (lt !== 'weighted' || !next || next.done) return;
   if (set.type === 'warmup' || set.type === 'dropset') return;
-  const r = ex.repRange || resolveRepRange({ name: ex.name, category: ex.category, logType: lt, repRange: ex.repRange });
-  const reps = set.reps || 0;
-  if (!r?.min || !r?.max || !reps || !set.weight) return;
   const cell = nextRow?.querySelector('[data-field="weight"]')?.closest('td');
   if (!cell) return;
-  const base = next.weight || set.weight || 0;
-  if (base <= 0) return;
-
-  // Percentage-based step, scaled to the lift's own load — a fixed ±2.5kg is huge
-  // on 6kg rear delts and trivial on a 120kg squat. How far above/below the target
-  // range they landed drives the size of the jump.
-  let dir = null, pct = 0;
-  if (reps >= r.max)     { dir = 'up';   pct = reps >= r.max + 3 ?  0.075 :  0.04; }
-  else if (reps < r.min) { dir = 'down'; pct = reps <= r.min - 3 ? -0.10  : -0.05; }
-  else return;   // landed inside the range — leave it
-
-  // Round to the smallest plate/selectorised increment that's realistic at this
-  // load: micro-loading for light isolation, whole/round jumps for heavy compounds.
-  const step = base < 12 ? 0.5 : base < 30 ? 1 : base < 60 ? 2.5 : 5;
-  const raw = base * (1 + pct);
-  let target = Math.round(raw / step) * step;
-  if (target === base) target = base + (dir === 'up' ? step : -step);   // always move ≥1 step
-  target = Math.max(0, +target.toFixed(2));
-  if (target === base) return;
+  const range = resolveRepRange({ name: ex.name, category: ex.category, logType: lt });
+  const n = weightNudge({ weight: set.weight, reps: set.reps, base: next.weight || set.weight, range, tR: set.tR });
+  if (!n) return;
+  const { dir, target, band } = n, reps = set.reps;
   cell.style.position = 'relative';
   const chip = document.createElement('button');
   chip.type = 'button';
@@ -1495,8 +1478,8 @@ function maybeSetNudge(ei, ex, set, next, nextRow, lt) {
   chip.dataset.ei = ei; chip.dataset.setId = next.id; chip.dataset.target = target;
   chip.textContent = `${dir === 'up' ? '▲' : '▼'} ${target}`;
   chip.title = dir === 'up'
-    ? `Hit ${reps} reps (top of ${r.min}–${r.max}) — tap to try ${target}kg next set`
-    : `Missed ${r.min} reps — tap to try ${target}kg next set`;
+    ? `Hit ${reps} reps (target ${band.min}–${band.max}) — tap to try ${target}kg next set`
+    : `Missed ${band.min} reps — tap to try ${target}kg next set`;
   cell.appendChild(chip);
 }
 
