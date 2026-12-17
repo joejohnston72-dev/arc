@@ -157,7 +157,9 @@ Ink on filled accents: `--on-accent #000` (blue), `--on-warm #000`,
 | Destructive / error | `--red` | `#dc6075` |
 
 ### Rules
-- **One raised thing per screen.** Only the Train hero gets a gradient + shadow.
+- **Depth layer (`workout/depth.css`, Dec 2026).** A slow ambient glow sits behind every tab: the top glow follows the time of day (dawn rose-gold, day sky, dusk ember, night indigo), a second glow takes the tab's hue. Cards float: gradient fill, light top edge, soft drop shadow, tinted edge. Icon badges are round and glow softly. Selected pills use the warm gradient; primary buttons carry a faint glow. The tab bar floats. All motion stops under Reduce Motion.
+- **One hue per tab:** Today blue, Plan rose `#d98bb0`, Progress teal, Coach lavender, Library orange. Plan and Library re-map `--blue`/`--train` locally.
+- **One focal hero per screen**, lit in the tab hue: Today next-card, Plan today row, Progress first card, Library active split.
 - **Colour marks, never floods** — labels, icons, data lines, hero tint.
 - **Lists are rows with dividers**, not a box per item (`.workout-card`).
 - **The coach is lavender everywhere** — Home cards, chat, workout notes, summary.
@@ -202,8 +204,8 @@ Ink on filled accents: `--on-accent #000` (blue), `--on-warm #000`,
 ## 8. UI principles (how ARC is built)
 
 1. **Black-first, glow-second.** Near-black canvas; the accent glows out of it.
-   Depth comes from **hairline borders + subtle gradients**, not from lightening
-   fills or heavy shadows.
+   Depth comes from an ambient glow, floating gradient cards and soft shadows
+   (see §5 Depth layer), never from lightening flat fills.
 2. **One primary action per screen.** It's the only gradient/glow button.
    Everything else is quiet (ghost/outline/`--surface2`).
 3. **Content over chrome.** No decorative panels. Every pixel earns its place —
