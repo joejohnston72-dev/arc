@@ -608,14 +608,25 @@ function ghostsFor(prevSets, templateSet, si, preferTemplate = false) {
   };
 }
 
+// Ghosts for the second line of a warm-up / drop-set row (weight2/reps2): the
+// plan's own value, else last time's matching row of the same type.
+function ghosts2For(prevSets, tpl, si, type, preferTemplate = false) {
+  const p = prevSets?.[si];
+  const prev = p?.type === type ? p : null;
+  const pick = (a, b) => (preferTemplate ? a || b : b || a) || null;
+  return { tW2: pick(tpl?.weight2, prev?.weight2), tR2: pick(tpl?.reps2, prev?.reps2) };
+}
+
 function freshSet(tpl, prevSets, si, preferTemplate = false) {
   const { tW, tR } = ghostsFor(prevSets, tpl, si, preferTemplate);
+  const type = tpl?.type === 'warmup' || tpl?.type === 'dropset' ? tpl.type : 'normal';
   return {
     id: uid(),
-    type: tpl?.type === 'warmup' || tpl?.type === 'dropset' ? tpl.type : 'normal',
+    type,
     weight: 0, reps: 0, done: false,
     touched: { weight: false, reps: false },
     tW, tR,
+    ...(type !== 'normal' ? ghosts2For(prevSets, tpl, si, type, preferTemplate) : {}),
   };
 }
 
@@ -1005,14 +1016,15 @@ function dualSetCell(field, set, ei, labels) {
   const isW = field === 'weight';
   const step = isW ? '0.5' : '1';
   const mode = isW ? 'decimal' : 'numeric';
-  const line = (f, val, lbl) => `
+  const line = (f, val, ghost, lbl) => `
     <div class="dual-line">
       <span class="dual-lbl">${lbl}</span>
-      <input class="set-input" type="number" min="0" step="${step}" value="${val || ''}" inputmode="${mode}" ${common} data-field="${f}">
+      <input class="set-input" type="number" min="0" step="${step}" value="${val || ''}" placeholder="${ghost || ''}" inputmode="${mode}" ${common} data-field="${f}">
     </div>`;
+  const g = isW ? ['tW', 'tW2'] : ['tR', 'tR2'];
   return `<td class="set-dual-cell">
-    ${line(field, set[field], labels.primary)}
-    ${line(field + '2', set[field + '2'], labels.secondary)}
+    ${line(field, set[field], set[g[0]], labels.primary)}
+    ${line(field + '2', set[field + '2'], set[g[1]], labels.secondary)}
   </td>`;
 }
 
@@ -1502,7 +1514,10 @@ function toggleSetDone(ei, setId, rowEl) {
       }
     };
     const prev = ex.prevSets?.[si] ?? null;
-    if (lt === 'weighted')   { commit('weight', set.tW); commit('reps', set.tR); }
+    if (lt === 'weighted')   {
+      commit('weight', set.tW); commit('reps', set.tR);
+      if (isDualSet(set, lt)) { commit('weight2', set.tW2); commit('reps2', set.tR2); }
+    }
     else if (lt === 'bodyweight') commit('reps', set.tR ?? prev?.reps);
     else if (lt === 'duration')   commit('time', prev?.duration);
     else if (lt === 'cardio')   { commit('distance', prev?.distance); commit('time', prev?.duration); }
@@ -2756,7 +2771,7 @@ async function saveWorkout(opts) {
       ...e,
       // Live-editor fields go; the targets shown for each set are kept as
       // targetWeight/targetReps so a planned-vs-done comparison survives.
-      sets: e.sets.map(({ touched, tW, tR, ...s }) => ({ ...s, ...(tW ? { targetWeight: tW } : {}), ...(tR ? { targetReps: tR } : {}) })),
+      sets: e.sets.map(({ touched, tW, tR, tW2, tR2, ...s }) => ({ ...s, ...(tW ? { targetWeight: tW } : {}), ...(tR ? { targetReps: tR } : {}) })),
     })),
   };
   await ensureExercisesInRepo(session.exercises);   // catalogue anything new
@@ -3596,7 +3611,10 @@ function workoutExercises(exercises, { keepAll = true } = {}) {
     ...(e.supersetId ? { supersetId: e.supersetId } : {}),
     sets: (e.sets || [])
       .filter(s => keepAll || s.done || s.weight || s.reps || s.duration || s.distance)
-      .map(s => ({ weight: s.weight || s.tW || 0, reps: s.reps || s.tR || 0, distance: s.distance || 0, duration: s.duration || 0, type: s.type || 'normal' })),
+      .map(s => ({ weight: s.weight || s.tW || 0, reps: s.reps || s.tR || 0, distance: s.distance || 0, duration: s.duration || 0, type: s.type || 'normal',
+        // Warm-up / drop-set rows carry a second load (Work / Drop line).
+        ...(s.type === 'warmup' || s.type === 'dropset'
+          ? { weight2: s.weight2 || s.tW2 || 0, reps2: s.reps2 || s.tR2 || 0 } : {}) })),
   }));
 }
 // Add a workout to a split (default: the active one; creates "My split" if the
