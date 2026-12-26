@@ -1755,8 +1755,10 @@
   </style>
   <!-- Motion layer last so it can refine the inline transitions above -->
   <link rel="stylesheet" href="motion.css">
+  <link rel="stylesheet" href="depth.css">
 </head>
 <body>
+  <div class="ambient" aria-hidden="true"><i></i><i></i></div>
   <!-- Auth overlay (self-contained login; no more redirect to the retired hub) -->
   <div class="auth-overlay" id="authOverlay">
     <div class="auth-card">
@@ -1919,6 +1921,7 @@
     <button class="tab" data-tab="Coach"><span class="ti" data-lucide="bot" data-size="21"></span>Coach</button>
     <button class="tab" data-tab="Library"><span class="ti" data-lucide="book-open" data-size="21"></span>Library</button>
   </nav>
+  <script src="depth.js"></script>
 </div>
 
 <!-- ── Active workout overlay ── -->
