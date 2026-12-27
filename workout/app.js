@@ -626,6 +626,10 @@ function freshSet(tpl, prevSets, si, preferTemplate = false) {
     weight: 0, reps: 0, done: false,
     touched: { weight: false, reps: false },
     tW, tR,
+    // Planned reps drive the weight pointer's band. Only a coach draft prescribes
+    // today's reps; a split template's reps are just numbers saved from an old
+    // session, so they must not shrink the band (8–12 lift, old 6s → 8 reps = ▲).
+    pR: preferTemplate ? (parseInt(tpl?.reps) || null) : null,
     ...(type !== 'normal' ? ghosts2For(prevSets, tpl, si, type, preferTemplate) : {}),
   };
 }
@@ -1352,6 +1356,7 @@ awBody.addEventListener('click', e => {
       (set.touched ||= {}).weight = true;
       const wi = awBody.querySelector(`.set-input[data-ei="${ei}"][data-set-id="${setId}"][data-field="weight"]`);
       if (wi) wi.value = set.weight;
+      if (nudge.dataset.reps) setRepsGhost(set, wi?.closest('.set-row'), parseInt(nudge.dataset.reps));
       if (!routineMode && set.done) refreshExercisePBs(ei);
       saveSoon();
     }
@@ -1406,6 +1411,7 @@ awBody.addEventListener('click', e => {
       touched: { weight: false, reps: false },
       tW: last?.weight || last?.tW || null,
       tR: last?.reps   || last?.tR || null,
+      pR: last?.pR || null,
     };
     ex.sets.push(set);
     const tbody = awBody.querySelector(`.sets-body[data-ei="${ei}"]`);
@@ -1483,6 +1489,15 @@ function nextSetCarryWeight(set, next) {
   return set.weight || 0;
 }
 
+// Update a pending set's reps placeholder — never over a planned (template) rep
+// target or anything the user typed.
+function setRepsGhost(set, row, reps) {
+  if (!reps || set.done || set.pR || set.reps || set.touched?.reps) return;
+  set.tR = reps;
+  const ri = row?.querySelector('[data-field="reps"]');
+  if (ri) ri.placeholder = reps;
+}
+
 // Between-set weight pointer: after a working set, a tap-to-apply ▲/▼ on the
 // next set's weight. Deterministic maths in weightNudge.js — no AI, and it
 // ignores AI/coach-sourced ranges so the plan's own reps set the target.
@@ -1494,14 +1509,14 @@ function maybeSetNudge(ei, ex, set, next, nextRow, lt) {
   const cell = nextRow?.querySelector('[data-field="weight"]')?.closest('td');
   if (!cell) return;
   const range = resolveRepRange({ name: ex.name, category: ex.category, logType: lt });
-  const n = weightNudge({ weight: set.weight, reps: set.reps, base: next.weight || set.weight, range, tR: set.tR });
+  const n = weightNudge({ weight: set.weight, reps: set.reps, base: next.weight || set.weight, range, tR: set.pR });
   if (!n) return;
   const { dir, target, band } = n, reps = set.reps;
   cell.style.position = 'relative';
   const chip = document.createElement('button');
   chip.type = 'button';
   chip.className = 'set-nudge ' + dir;
-  chip.dataset.ei = ei; chip.dataset.setId = next.id; chip.dataset.target = target;
+  chip.dataset.ei = ei; chip.dataset.setId = next.id; chip.dataset.target = target; chip.dataset.reps = n.reps;
   chip.textContent = `${dir === 'up' ? '▲' : '▼'} ${target}`;
   chip.title = dir === 'up'
     ? `Hit ${reps} reps (target ${band.min}–${band.max}) — tap to try ${target}kg next set`
@@ -1546,6 +1561,10 @@ function toggleSetDone(ei, setId, rowEl) {
         const nWeight = nextRow?.querySelector('[data-field="weight"]');
         const carry = nextSetCarryWeight(set, next);
         if (nWeight && !next.touched?.weight && carry) { next.weight = carry; nWeight.value = carry; }
+        // Same load carried → realistic reps target is what you just did, not
+        // last session's number (which may have been at a different load).
+        if (set.type !== 'warmup' && set.type !== 'dropset' && set.reps && carry === set.weight)
+          setRepsGhost(next, nextRow, set.reps);
         maybeSetNudge(ei, ex, set, next, nextRow, lt);
       }
     }

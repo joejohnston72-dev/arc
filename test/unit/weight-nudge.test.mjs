@@ -33,6 +33,20 @@ eq(n({ weight: 8, reps: 20, range: { min: 12, max: 20 } }), ['up', 9], 'light is
 eq(n({ weight: 10, reps: 15, range: { min: 10, max: 15 } }), ['up', 11], 'always ≥ one increment');
 eq(n({ weight: 60, reps: 12, range: R, base: 62.5 }), ['up', 65], 'next set already heavier → step from it');
 
+// Reported bug: Leg Extension 10–15, 102.5×11 then ×10, last time's 8 reps
+// must not shrink the band to 8–10 → was ▲ 105. Unplanned → standard range.
+const LE = { min: 10, max: 15 };
+eq(n({ weight: 102.5, reps: 10, range: LE }), null, '10 on 10–15 → hold, no ▲');
+eq(n({ weight: 102.5, reps: 9, range: LE }), ['down', 95], 'below 10 → ▼');
+eq(n({ weight: 102.5, reps: 15, range: LE }).length, 2, 'top of range → pointer');
+eq(weightNudge({ weight: 102.5, reps: 15, range: LE }).dir, 'up', 'top of range → ▲');
+
+// Expected reps at the new load stay inside the band
+const u = weightNudge({ weight: 100, reps: 10, range: R });
+eq(u.reps >= R.min && u.reps <= R.max, true, 'up: reps placeholder inside band');
+const d = weightNudge({ weight: 100, reps: 4, range: R });
+eq(d.reps >= R.min && d.reps <= R.max, true, 'down: reps placeholder inside band');
+
 // Guards
 eq(n({ weight: 0, reps: 10, range: R }), null, 'no weight');
 eq(n({ weight: 50, reps: 0, range: R }), null, 'no reps');
