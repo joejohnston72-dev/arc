@@ -794,6 +794,7 @@ new MutationObserver(() => {
 // It's also idempotent + rAF-batched: visualViewport fires 'scroll' on every
 // momentum frame, and re-writing layout each time was a big source of the
 // jitter. We recompute at most once per frame and skip the write when unchanged.
+const KB_MAX = 0.7;
 let lastKb = -1, fitRaf = 0;
 function fitActiveWorkout() {
   cancelAnimationFrame(fitRaf);
@@ -810,8 +811,12 @@ function fitActiveWorkout() {
     const inAw = focused && aw.contains(focused) && /^(INPUT|TEXTAREA)$/.test(focused.tagName);
     if (inAw && vv.offsetTop > 0) { window.scrollTo(0, 0); fitActiveWorkout(); return; }
     // Height of the keyboard = layout viewport minus the still-visible strip.
-    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-    const applied = kb > 80 ? kb : 0;   // ignore tiny insets / the input accessory bar
+    // Returning from the background, iOS can report a bogus tiny viewport and never
+    // send a corrected 'resize'. Trusting it padded most of the screen and blanked
+    // the workout. So: no focused field = no keyboard, and nothing taller than
+    // KB_MAX of the screen is a keyboard.
+    const kb = inAw ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    const applied = kb > 80 && kb <= window.innerHeight * KB_MAX ? kb : 0;   // >80: ignore the input accessory bar
     aw.classList.toggle('kb-open', !!applied);   // CSS hides Add Exercise to free up rows
     if (applied !== lastKb) {           // no change → no reflow, no jitter
       lastKb = applied;
@@ -827,7 +832,16 @@ function keepInputVisible(el) {
   if (r.bottom > body.bottom - 8) awBody.scrollTop += r.bottom - body.bottom + 24;
   else if (r.top < body.top + 8) awBody.scrollTop -= body.top - r.top + 24;
 }
-document.getElementById('awBody').addEventListener('focusin', () => fitActiveWorkout());
+document.getElementById('activeWorkout').addEventListener('focusin', () => fitActiveWorkout());
+document.getElementById('activeWorkout').addEventListener('focusout', () => fitActiveWorkout());
+// Back from the background: re-measure now and again as iOS settles, since it may
+// not fire another viewport event once the real size is known.
+function refitAfterResume() {
+  if (document.visibilityState !== 'visible') return;
+  [0, 150, 500, 1200].forEach(ms => setTimeout(fitActiveWorkout, ms));
+}
+document.addEventListener('visibilitychange', refitAfterResume);
+window.addEventListener('pageshow', refitAfterResume);
 function unfitActiveWorkout() {
   cancelAnimationFrame(fitRaf);
   const aw = document.getElementById('activeWorkout');
