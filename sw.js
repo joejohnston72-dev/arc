@@ -1,4 +1,4 @@
-const CACHE = 'arc-v115';
+const CACHE = 'arc-v116';
 // Pinned supabase-js (keep in sync with shared/supabase.js). Every module the app
 // imports must be in the cache or the whole app fails to start with no signal.
 const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
@@ -22,6 +22,7 @@ const PRECACHE = [
   './workout/exercises.js',
   './workout/repRanges.js',
   './workout/cues.js',
+  './workout/families.js',
   './workout/routineLibrary.js',
   './workout/myRoutines.js',
   './workout/splits.js',
