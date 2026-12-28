@@ -117,5 +117,5 @@
 .yr-entry-main small { font-size: 0.82rem; color: var(--text-muted); }
 .yr-entry-main > .lc { color: var(--text-muted); }
 .yr-entry-ico { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--amber); background: rgba(var(--amber-rgb),0.16); }
-.yr-entry-older { display: flex; align-items: center; gap: 4px; padding: 2px 4px 0; font-size: 0.82rem; color: var(--text-muted); }
-.yr-entry-older button { min-height: 44px; min-width: 52px; background: none; border: 0; color: var(--text); font: var(--fw-medium) 0.88rem var(--font); cursor: pointer; }
+.yr-entry-others { display: flex; align-items: center; gap: 4px; padding: 2px 4px 0; font-size: 0.82rem; color: var(--text-muted); }
+.yr-entry-others button { min-height: 44px; min-width: 52px; background: none; border: 0; color: var(--text); font: var(--fw-medium) 0.88rem var(--font); cursor: pointer; }

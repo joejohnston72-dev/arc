@@ -80,7 +80,7 @@ function rhythmSlide(r) {
   const label = h => (h === 0 ? '12am' : h < 12 ? `${h}am` : h === 12 ? '12pm' : `${h - 12}pm`);
   const every = Math.ceil(span.length / 6);
   const bars = span.map((n, i) => `
-    <div class="yr-col${n === max ? ' top' : ''}"><i style="--h:${(n / max).toFixed(3)}"></i><span>${i % every === 1 ? label(from + i) : ''}</span></div>`).join('');
+    <div class="yr-col${n === max ? ' top' : ''}"><i style="--h:${(n / max).toFixed(3)}"></i><span>${i % every === 1 && i < span.length - 1 ? label(from + i) : ''}</span></div>`).join('');
   const days = r.weekdays.map((n, i) => `
     <div class="yr-col${i === r.topWeekday ? ' top' : ''}"><em>${n || ''}</em><i style="--h:${(n / dayMax).toFixed(3)}"></i><span>${WEEKDAYS[i].slice(0, 3)}</span></div>`).join('');
   return { hue: 'rose', html: `
@@ -300,7 +300,10 @@ async function shareReview(r, msg) {
 // ── Entry card ── top of Progress; also on Today around New Year.
 export function yearReviewCardHTML(years, now = new Date()) {
   if (!years.length) return '';
-  const [y, ...older] = years;
+  // In January the year just finished leads, not the one with a week in it.
+  const last = now.getFullYear() - 1;
+  const y = now.getMonth() === 0 && years.includes(last) ? last : years[0];
+  const others = years.filter(o => o !== y);
   const soFar = y === now.getFullYear() && !(now.getMonth() === 11 && now.getDate() === 31);
   return `<div class="yr-entry">
     <button class="yr-entry-main" data-year="${y}">
@@ -308,6 +311,6 @@ export function yearReviewCardHTML(years, now = new Date()) {
       <span><b>Your ${y} in review</b><small>${soFar ? 'The year so far' : 'The full year'}, in about a minute</small></span>
       ${icon('chevron-right', { size: 18 })}
     </button>
-    ${older.length ? `<div class="yr-entry-older">Earlier years ${older.map(o => `<button data-year="${o}">${o}</button>`).join('')}</div>` : ''}
+    ${others.length ? `<div class="yr-entry-others">Other years ${others.map(o => `<button data-year="${o}">${o}</button>`).join('')}</div>` : ''}
   </div>`;
 }
