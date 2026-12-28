@@ -1513,8 +1513,8 @@ function setRepsGhost(set, row, reps) {
 }
 
 // Between-set weight pointer: after a working set, a tap-to-apply ▲/▼ on the
-// next set's weight. Deterministic maths in weightNudge.js — no AI, and it
-// ignores AI/coach-sourced ranges so the plan's own reps set the target.
+// next set's weight. Deterministic maths in weightNudge.js — no AI. It follows
+// the same target range the exercise card shows.
 function maybeSetNudge(ei, ex, set, next, nextRow, lt) {
   // One live suggestion at a time — clear any stale nudges in this exercise.
   awBody.querySelector(`.sets-body[data-ei="${ei}"]`)?.querySelectorAll('.set-nudge').forEach(n => n.remove());
@@ -1522,7 +1522,11 @@ function maybeSetNudge(ei, ex, set, next, nextRow, lt) {
   if (set.type === 'warmup' || set.type === 'dropset') return;
   const cell = nextRow?.querySelector('[data-field="weight"]')?.closest('td');
   if (!cell) return;
-  const range = resolveRepRange({ name: ex.name, category: ex.category, logType: lt });
+  // Same range as the on-screen "Target" (library/user range included), except a
+  // coach draft's range: that's just its planned reps (e.g. 5–5), which the
+  // planned-reps band (set.pR) already handles.
+  const range = resolveRepRange({ name: ex.name, category: ex.category, logType: lt,
+    repRange: ex.repSource === 'coach' ? null : ex.repRange });
   const n = weightNudge({ weight: set.weight, reps: set.reps, base: next.weight || set.weight, range, tR: set.pR });
   if (!n) return;
   const { dir, target, band } = n, reps = set.reps;
