@@ -5,7 +5,7 @@ import { resolveCues } from './cues.js';
 import { ROUTINE_LIBRARY } from './routineLibrary.js';
 import { MY_ROUTINES } from './myRoutines.js';
 import { nextWorkout, buildSplitsFromTemplates, copyExercises, sessionTs, pruneWeekPlan,
-         recoverCoachSplits, projectPlan, REST_DAY } from './splits.js';
+         recoverCoachSplits, projectPlan, weekStatus, REST_DAY } from './splits.js';
 import { buildRecords, sessionPBs, e1RM,
          getStreakSettings, saveStreakSettings, computeStreak, computeMilestones, currentIllness } from './achievements.js';
 import { asWorkingSet, workingSetsOf, workingSessions } from './workingSet.js';
@@ -3623,6 +3623,21 @@ function findWorkout(splits, workoutId) {
   for (const sp of splits) { const w = sp.workouts.find(x => x.id === workoutId); if (w) return { split: sp, workout: w }; }
   return null;
 }
+// Optional extra day per split: `optional-days` = { splitId: workoutId | null }.
+// The workout stays in its own split, so logging it never moves the rotation.
+// Kept outside `splits` so rewriting that list can't drop the link. The default
+// pairs "Full Body 3-Day" with its optional 4th day; a stored value (null = none) wins.
+const DEFAULT_OPTIONAL_DAYS = { mfb1228000dx: 'mfb1228000cx' };
+async function getOptionalDay(splits, splitId) {
+  const map = { ...DEFAULT_OPTIONAL_DAYS, ...((await db.get(STORE, 'optional-days')) || {}) };
+  const hit = map[splitId] ? findWorkout(splits, map[splitId]) : null;
+  return hit && hit.split.id !== splitId ? startable(hit.split, hit.workout) : null;
+}
+async function setOptionalDay(splitId, workoutId) {
+  const map = (await db.get(STORE, 'optional-days')) || {};
+  map[splitId] = workoutId;
+  await db.set(STORE, 'optional-days', map);
+}
 async function getActiveWorkouts() {
   const { active } = await getSplitState();
   return active ? active.workouts.map(w => startable(active, w)) : [];
@@ -3636,7 +3651,9 @@ async function getSplitContext() {
     .map(s => ({ name: s.name, workouts: s.workouts.map(w => ({ name: w.name, exercises: w.exercises || [] })) }));
   if (!active) return others.length ? { name: null, workouts: [], nextId: null, lastTs: {}, others } : null;
   const nx = nextWorkout(active, sessions);
-  return { name: active.name, workouts: active.workouts, nextId: nx?.workout.id || null,
+  const optional = await getOptionalDay(splits, active.id);
+  const { kind } = weekStatus({ split: active, optional, sessions, planMap: await getWeekPlanMap(), today: localYMD() });
+  return { due: kind, optional, name: active.name, workouts: active.workouts, nextId: nx?.workout.id || null,
            lastTs: nx ? Object.fromEntries(nx.lastTsById) : {}, others };
 }
 // Normalise a workout's exercises to the stored template contract.
@@ -4134,16 +4151,41 @@ const agoTxt = ts => {
   return d == null ? 'never' : d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d}d ago`;
 };
 
+// Hero for the optional extra day: says when to do it, and that skipping is fine.
+function optionalDayCard(t, next, st, sessions) {
+  const when = st.planned ? 'You planned this for today.'
+    : st.run >= 3 ? `You've trained ${st.run} days in a row, so rest today if you can and do this by Sunday.`
+    : 'Do it today or any day up to Sunday.';
+  const lastTs = Math.max(0, ...sessions.filter(s => s.workoutId === t.id).map(sessionTs));
+  return heroCard(t, {
+    eyebrow: `OPTIONAL · ${st.mainDone} of ${st.mainTotal} main days done this week`,
+    rationale: `${when} Short on time? Skip it. ${next.workout.name} is next either way.`,
+    lastTs, more: 'Choose another workout',
+  });
+}
+
+// Hero when the answer is "rest": the week is full, or the last main day was
+// today and the optional one waits until tomorrow. The chooser is one tap away.
+function restCard(next, st, optional) {
+  const full = st.kind === 'rest';
+  const eyebrow = full ? `WEEK DONE · ${st.count} sessions` : `DONE FOR TODAY · all ${st.mainTotal} main days in`;
+  const title = full ? 'Rest until Monday' : 'Rest today';
+  const body = full ? `Next up: ${next.workout.name}.`
+    : `${optional.name} is there from tomorrow if you have a free day by Sunday. Otherwise ${next.workout.name} is next.`;
+  return `
+    <div class="next-card">
+      <div class="next-eyebrow">${icon('moon', { size: 13 })} ${esc(eyebrow)}</div>
+      <div class="next-name">${title}</div>
+      <div class="next-rationale">${esc(body)}</div>
+      <div class="next-actions">
+        <button class="next-more" style="flex:1;min-height:48px">${icon('dumbbell', { size: 16 })} Train anyway</button>
+      </div>
+    </div>`;
+}
+
 function nextSessionCard(next, split, sessions) {
   const t = next.workout;
-  const exNames = (t.exercises || []).map(e => e.name);
-  const tags = exNames.slice(0, 3).map(n => `<span class="next-tag">${esc(n)}</span>`).join('')
-    + (exNames.length > 3 ? `<span class="next-tag">+${exNames.length - 3} more</span>` : '');
-  const totalSets = t.exercises.reduce((a, e) => a + (e.sets?.length || 0), 0);
-  const mins = Math.max(20, Math.round(totalSets * 3.5 / 5) * 5);
-  const lastTs = next.lastTsById.get(t.id);
-  const lastTxt = lastTs ? `last done ${agoTxt(lastTs)}` : 'not done yet';
-  let rationale = `${t.exercises.length} exercises · ~${mins} min · ${lastTxt}.`;
+  let rationale = '';
   const byCat = {}; weeklySetsByCategory(sessions).rows.forEach(r => { byCat[r.cat] = r.perWk; });
   const catSets = {};
   t.exercises.forEach(e => { if (e.category && e.category !== 'Cardio') catSets[e.category] = (catSets[e.category] || 0) + (e.sets?.length || 0); });
@@ -4151,17 +4193,31 @@ function nextSessionCard(next, split, sessions) {
   if (primary && byCat[primary[0]] != null) {
     const cur = Math.round(byCat[primary[0]]);
     const to = Math.round(byCat[primary[0]] + primary[1]);
-    rationale += ` ${primary[0]} sits at ${cur} sets/wk — this session brings it to ${to}.`;
+    rationale = `${primary[0]} sits at ${cur} sets/wk — this session brings it to ${to}.`;
   }
+  return heroCard(t, {
+    eyebrow: `NEXT · ${split.name} · ${next.index + 1} of ${split.workouts.length}`,
+    rationale, lastTs: next.lastTsById.get(t.id), more: 'Choose another workout from this split',
+  });
+}
+
+// Shared hero layout: one workout with Start + Swap.
+function heroCard(t, { eyebrow, rationale, lastTs, more }) {
+  const exNames = (t.exercises || []).map(e => e.name);
+  const tags = exNames.slice(0, 3).map(n => `<span class="next-tag">${esc(n)}</span>`).join('')
+    + (exNames.length > 3 ? `<span class="next-tag">+${exNames.length - 3} more</span>` : '');
+  const totalSets = t.exercises.reduce((a, e) => a + (e.sets?.length || 0), 0);
+  const mins = Math.max(20, Math.round(totalSets * 3.5 / 5) * 5);
+  const facts = `${t.exercises.length} exercises · ~${mins} min · ${lastTs ? `last done ${agoTxt(lastTs)}` : 'not done yet'}.`;
   return `
     <div class="next-card">
-      <div class="next-eyebrow">${icon('zap', { size: 13 })} NEXT · ${esc(split.name)} · ${next.index + 1} of ${split.workouts.length}</div>
+      <div class="next-eyebrow">${icon('zap', { size: 13 })} ${esc(eyebrow)}</div>
       <div class="next-name">${esc(t.name)}</div>
-      <div class="next-rationale">${esc(rationale)}</div>
+      <div class="next-rationale">${esc(`${facts} ${rationale}`.trim())}</div>
       <div class="next-tags">${tags}</div>
       <div class="next-actions">
         <button class="next-start" data-tid="${t.id}">${icon('play', { size: 19 })} Start ${esc(t.name)}</button>
-        <button class="next-more" aria-label="Choose another workout from this split">${icon('repeat', { size: 16 })} Swap</button>
+        <button class="next-more" aria-label="${esc(more)}">${icon('repeat', { size: 16 })} Swap</button>
       </div>
     </div>`;
 }
@@ -4192,9 +4248,10 @@ function updateCoachBadge() {
   tab?.querySelector('.tab-badge')?.remove();
 }
 
-// Swap sheet: ONLY the active split's workouts, in split order, next marked.
+// Swap sheet: the active split's workouts in split order (next marked), then its
+// optional extra day if it has one.
 // Editing (reorder, add, remove, move) lives in the split editor.
-function renderRoutinesChooser(split, next = null) {
+function renderRoutinesChooser(split, next = null, optional = null, status = null, sessions = []) {
   const tmplEl = document.getElementById('templatesList');
   if (!tmplEl) return;
   const ws = split?.workouts || [];
@@ -4203,22 +4260,32 @@ function renderRoutinesChooser(split, next = null) {
   document.getElementById('routinesHint').style.display = ws.length ? '' : 'none';
   document.getElementById('chooserEditSplit').style.display = split ? '' : 'none';
 
+  const optionalNow = status?.kind === 'optional' && (status.planned || !status.trainedToday);
+  const optionalTs = optional ? Math.max(0, ...sessions.filter(s => s.workoutId === optional.id).map(sessionTs)) : 0;
   tmplEl.innerHTML = ws.map((t, i) => `
       <div class="template-card" data-tid="${t.id}">
         <span class="tc-num">${i + 1}</span>
         <div class="tc-main">
-          <div class="tc-name">${esc(t.name)}${next && t.id === next.workout.id ? '<span class="tc-next-badge">Next</span>' : ''}</div>
+          <div class="tc-name">${esc(t.name)}${!optionalNow && next && t.id === next.workout.id ? '<span class="tc-next-badge">Next</span>' : ''}</div>
           <div class="tc-ex">${t.exercises.map(e => esc(e.name)).join(' · ')}</div>
         </div>
         <span class="tc-when">${agoTxt(next?.lastTsById.get(t.id))}</span>
-      </div>`).join('');
+      </div>`).join('') + (optional ? `
+      <div class="template-card" data-tid="${optional.id}">
+        <span class="tc-num">+</span>
+        <div class="tc-main">
+          <div class="tc-name">${esc(optional.name)}${optionalNow ? '<span class="tc-next-badge">Now</span>' : ''}</div>
+          <div class="tc-ex">${optional.exercises.map(e => esc(e.name)).join(' · ')}</div>
+        </div>
+        <span class="tc-when">${agoTxt(optionalTs)}</span>
+      </div>` : '');
 
   tmplEl.querySelectorAll('.template-card').forEach(card => {
     card.addEventListener('click', () => {
       const t = ws.find(x => x.id === card.dataset.tid);
-      if (!t) return;
+      if (!t && card.dataset.tid !== optional?.id) return;
       closeRoutineChooser();
-      startEmptyWorkout(startable(split, t));
+      startEmptyWorkout(t ? startable(split, t) : optional);
     });
   });
   refreshIcons();
@@ -4247,6 +4314,7 @@ async function renderPlan() {
   const [{ splits, active }, sessions, streakSettings, planMap] = await Promise.all([
     getSplitState(), loadSessions(), getStreakSettings(), getWeekPlanMap()]);
   const templates = active ? active.workouts.map(w => startable(active, w)) : [];
+  const optional = active ? await getOptionalDay(splits, active.id) : null;
   const base = new Date(); base.setDate(base.getDate() + planWeekOffset * 7);
   const start = mondayOf(base);
   const end = new Date(start); end.setDate(start.getDate() + 7);
@@ -4260,7 +4328,7 @@ async function renderPlan() {
   // Today onward is filled from the active split in order; rest days push it back.
   const weekEnd = ymd(end.getTime() - 86400000);
   const proj = weekEnd >= todayStr
-    ? projectPlan({ split: active, sessions, planMap, today: todayStr, until: weekEnd }) : {};
+    ? projectPlan({ split: active, sessions, planMap, today: todayStr, until: weekEnd, optional }) : {};
 
   const days = [];
   for (let i = 0; i < 7; i++) {
@@ -4269,7 +4337,7 @@ async function renderPlan() {
     const p = proj[ds];
     days.push({ ds, dow: d.toLocaleDateString('en-GB', { weekday: 'short' }), num: d.getDate(),
       isToday: ds === todayStr, past: ds < todayStr, done: byDate[ds] || [],
-      rest: !!p?.rest, auto: !!p?.auto, assigned: p?.workoutId ? tById(p.workoutId) : null });
+      rest: !!p?.rest, auto: !!p?.auto, optional: !!p?.optional, assigned: p?.workoutId ? tById(p.workoutId) : null });
   }
 
   const strip = days.map(dy => {
@@ -4295,12 +4363,12 @@ async function renderPlan() {
     if (dy.rest) {
       return `<div class="dcard rest" data-assign="${dy.ds}"><span class="dstate rest">${icon('moon', { size: 15 })}</span>
         <div class="dbody"><div class="dday"${dy.isToday ? ' style="color:var(--blue)"' : ''}>${lbl}</div><div class="dname muted">Rest day</div>
-        <div class="dmeta">Split moves back a day · tap to change</div></div></div>`;
+        <div class="dmeta">${dy.auto ? 'Week is full' : 'Split moves back a day'} · tap to change</div></div></div>`;
     }
     if (dy.isToday) {
       const t = dy.assigned;
       const body = t
-        ? `<div class="dname">${esc(t.name)}</div><div class="dmeta">${t.exercises.length} exercises</div>`
+        ? `<div class="dname">${esc(t.name)}</div><div class="dmeta">${dy.optional ? 'optional · ' : ''}${t.exercises.length} exercises</div>`
         : `<div class="dname">Open workout</div><div class="dmeta">Tap to choose a workout</div>`;
       return `<div class="dcard today" data-assign="${dy.ds}">
         <span class="dstate today">${icon('dumbbell', { size: 15 })}</span>
@@ -4311,7 +4379,7 @@ async function renderPlan() {
       return `<div class="dcard" data-assign="${dy.ds}">
         <span class="dstate up">${icon('dumbbell', { size: 15 })}</span>
         <div class="dbody"><div class="dday">${lbl}</div><div class="dname">${esc(dy.assigned.name)}</div>
-        <div class="dmeta">${dy.auto ? 'up next in split' : 'planned'} · ${dy.assigned.exercises.length} exercises</div></div></div>`;
+        <div class="dmeta">${dy.optional ? 'optional' : dy.auto ? 'up next in split' : 'planned'} · ${dy.assigned.exercises.length} exercises</div></div></div>`;
     }
     if (dy.past) {
       return `<div class="dcard rest"><span class="dstate rest">${icon('moon', { size: 15 })}</span>
@@ -4371,7 +4439,7 @@ async function renderPlan() {
   document.getElementById('planToBalance').onclick = () => document.querySelector('.tab[data-tab="Stats"]').click();
   el.querySelectorAll('.dstart').forEach(b => b.onclick = e => { e.stopPropagation(); const t = tById(b.dataset.start); if (t) startEmptyWorkout(t); });
   el.querySelectorAll('.dcard[data-open]').forEach(c => c.onclick = () => openHistoryDetail(c.dataset.open));
-  el.querySelectorAll('.dcard[data-assign]').forEach(c => c.onclick = () => assignPlanDay(c.dataset.assign, templates));
+  el.querySelectorAll('.dcard[data-assign]').forEach(c => c.onclick = () => assignPlanDay(c.dataset.assign, optional ? [...templates, optional] : templates));
 }
 
 function assignPlanDay(date, templates) {
@@ -4402,11 +4470,13 @@ async function renderDashboard() {
   if (recentEl0 && !recentEl0.children.length) recentEl0.innerHTML = skeletonCards(3);
   if (dashTop && !dashTop.children.length) dashTop.innerHTML = dashTopSkeleton();
 
-  const [{ active }, sessions, streakSettings, bodyLog, nutri] = await Promise.all([
-    getSplitState(), loadSessions(), getStreakSettings(), getBodyLog(), getNutritionToday()]);
+  const [{ splits, active }, sessions, streakSettings, bodyLog, nutri, planMap] = await Promise.all([
+    getSplitState(), loadSessions(), getStreakSettings(), getBodyLog(), getNutritionToday(), getWeekPlanMap()]);
   const body = bodyStats(bodyLog);
   const next = nextWorkout(active, sessions);
-  renderRoutinesChooser(active, next);
+  const optional = active ? await getOptionalDay(splits, active.id) : null;
+  const status = weekStatus({ split: active, optional, sessions, planMap, today: localYMD() });
+  renderRoutinesChooser(active, next, optional, status, sessions);
   renderStreakChip(sessions); // keeps the (hidden) chip fresh for the settings modal
 
   const now = new Date();
@@ -4421,7 +4491,10 @@ async function renderDashboard() {
     .flatMap(s => (s.exercises || []).flatMap(e => (e.sets || []).filter(st => st.done)))
     .reduce((a, st) => a + (st.weight || 0) * (st.reps || 1), 0);
 
-  const heroHTML = next ? nextSessionCard(next, active, sessions) : emptyHeroCard(active);
+  const heroHTML = !next ? emptyHeroCard(active)
+    : status.kind === 'rest' || (status.kind === 'optional' && status.trainedToday && !status.planned) ? restCard(next, status, optional)
+    : status.kind === 'optional' ? optionalDayCard(optional, next, status, sessions)
+    : nextSessionCard(next, active, sessions);
 
   const streakVal = weeks > 0 ? `${weeks} wk${weeks > 1 ? 's' : ''}` : pausedNow && thisWeekCount < target ? 'Paused' : `${thisWeekCount}/${target}`;
   // Snapshot: the two halves of the app on one screen — training streak, body, nutrition.
@@ -4466,7 +4539,7 @@ async function renderDashboard() {
 
   // Wire the hero + tiles
   const startBtn = dashTop.querySelector('.next-start[data-tid]');
-  if (startBtn) startBtn.onclick = () => startEmptyWorkout(startable(active, next.workout));
+  if (startBtn) startBtn.onclick = () => startEmptyWorkout(status.kind === 'optional' ? optional : startable(active, next.workout));
   dashTop.querySelector('.next-more:not(.hero-empty-lib)')?.addEventListener('click', openRoutineChooser);
   dashTop.querySelector('.hero-empty-start')?.addEventListener('click', () => startEmptyWorkout());
   dashTop.querySelector('.hero-empty-lib')?.addEventListener('click', e => {
@@ -5315,6 +5388,7 @@ async function renderSplitEditor() {
   if (!sp) { splitEditorEl.classList.remove('visible'); return; }
   const isActive = sp.id === activeId;
   const next = nextWorkout(sp, sessions);
+  const optional = await getOptionalDay(splits, sp.id);
   const n = sp.workouts.length;
 
   body.innerHTML = `
@@ -5339,6 +5413,14 @@ async function renderSplitEditor() {
         <button class="se-ibtn" data-act="menu" aria-label="More">${icon('ellipsis', { size: 16 })}</button>
       </div>`).join('') || '<div class="routines-empty">No workouts yet.</div>'}
     <button class="start-btn se-add" id="seAdd">${icon('plus', { size: 18 })} Add workout</button>
+    <div class="section-heading">Optional extra day</div>
+    <div class="se-row" id="seOptional" style="margin-bottom:18px">
+      <div class="tc-main">
+        <div class="tc-name">${optional ? esc(optional.name) : 'None'}</div>
+        <div class="tc-ex">On Home after all ${n} workouts are done</div>
+      </div>
+      <span class="tc-when">Change ${icon('chevron-right', { size: 14 })}</span>
+    </div>
     <button class="se-danger" id="seDelete">Delete split</button>`;
   refreshIcons();
 
@@ -5352,6 +5434,15 @@ async function renderSplitEditor() {
     await setActiveSplit(sp.id);
     renderSplitEditor();
   });
+  body.querySelector('#seOptional').onclick = async () => {
+    const pick = await openSheet('Optional extra day', [
+      { label: 'None', value: '__none' },
+      ...splits.filter(x => x.id !== sp.id).flatMap(o => o.workouts.map(w => ({ group: o.name, label: w.name, value: w.id }))),
+    ], 'Pick a workout from another split. Doing it never changes what is next in this one.');
+    if (!pick) return;
+    await setOptionalDay(sp.id, pick === '__none' ? null : pick);
+    renderSplitEditor();
+  };
   body.querySelector('#seAdd').onclick = () => addWorkoutFlow(sp, splits);
   body.querySelector('#seDelete').onclick = async () => {
     if (!confirm(`Delete "${sp.name}" and its ${n} workout${n === 1 ? '' : 's'}? Logged sessions stay in your history.`)) return;
