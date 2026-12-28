@@ -166,6 +166,9 @@ export const REP_RANGES = {
   // Triceps
   'Tricep Pushdown (Rope)':             [10, 15],
   'Tricep Pushdown (V-Bar)':            [10, 15],
+  'Tricep Pushdown (Back Supported)':   [10, 15],
+  'Overhead Tricep Extension (Rope)':   [10, 15],
+  'Overhead Tricep Extension (Straight Bar)': [10, 15],
   'Overhead Tricep Extension (Cable)':  [10, 15],
   'Overhead Tricep Extension (Dumbbell)': [8, 12],
   'Skull Crusher (EZ Bar)':             [8, 12],
