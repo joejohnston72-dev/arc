@@ -22,6 +22,7 @@ const PRECACHE = [
   './workout/exercises.js',
   './workout/repRanges.js',
   './workout/cues.js',
+  './workout/families.js',
   './workout/routineLibrary.js',
   './workout/myRoutines.js',
   './workout/splits.js',
