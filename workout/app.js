@@ -669,6 +669,7 @@ async function startEmptyWorkout(prefill = null, backfill = null) {
       ...(coachRange ? { repSource: 'coach' } : {}),
       prevPerf: prev ? prev.sets.slice(0,3).map(s => `${fmtKg(s.weight)}×${s.reps}`).join(', ') : null,
       prevSets: prev?.sets || null,
+      ...(e.setup ? { setup: e.setup } : {}),
       ...(e.supersetId ? { supersetId: e.supersetId } : {}),
       sets: (e.sets?.length ? e.sets : [{}]).map((tpl, si) => freshSet(tpl, prev?.sets || null, si, coach)),
     };
@@ -1123,6 +1124,13 @@ function lastTimeCardHTML(ex, lt) {
   </div>`;
 }
 
+// The exact variation to do (attachment, grip, stance), stored on the split
+// workout's exercise as `setup`. Read-only while training; typed in the editor.
+function setupHTML(ex, ei) {
+  if (routineMode) return `<textarea class="ex-setup-input" rows="2" placeholder="Exact setup, e.g. rope, both arms" aria-label="Exact setup" data-ei="${ei}">${esc(ex.setup || '')}</textarea>`;
+  return ex.setup ? `<div class="ex-setup">${esc(ex.setup)}</div>` : '';
+}
+
 function buildExerciseBlock(ex, ei) {
   const block = document.createElement('div');
   block.className = 'ex-block';
@@ -1159,6 +1167,7 @@ function buildExerciseBlock(ex, ei) {
       <button class="ex-menu-btn" data-ei="${ei}" aria-label="Exercise options" data-tip="Options" title="Options">${icon('ellipsis', { size: 18 })}</button>
     </div>
     <div class="ex-rep-range" data-ex-name="${esc(ex.name)}"${ex.repSource === 'coach' ? ' data-coach="1"' : ''}>${repRangeHTML(range, ex.repSource === 'coach')}</div>
+    ${setupHTML(ex, ei)}
     <div class="ex-rest-control">
       <span class="ex-rest-icon">${icon('timer', { size: 15 })}</span>
       <span class="ex-rest-label">Rest timer</span>
@@ -1327,6 +1336,9 @@ awBody.addEventListener('input', e => {
     // Editing a completed set's weight/reps re-checks its trophy live, so a
     // mistyped PB disappears the moment the number is corrected.
     if (!routineMode && set.done && /^(weight|reps)2?$/.test(field)) refreshExercisePBs(ei);
+    saveSoon();
+  } else if (t.classList.contains('ex-setup-input')) {
+    activeSession.exercises[+t.dataset.ei].setup = t.value.trim();
     saveSoon();
   } else if (t.classList.contains('ex-notes-input')) {
     const ex = activeSession?.exercises[t.dataset.ei];
@@ -2279,7 +2291,7 @@ async function replaceExercise(ei, newName, newCat) {
   const def = allEx.find(x => x.name === newName);
   const logType = prev?.logType || def?.logType || exLogType(newName, newCat);
 
-  const { repSource, ...keep } = old;   // a coach rep target belonged to the old exercise
+  const { repSource, setup, ...keep } = old;   // a coach rep target and setup line belonged to the old exercise
   activeSession.exercises[ei] = {
     ...keep,
     name: newName, category: newCat, logType,
@@ -3643,7 +3655,9 @@ async function getSplitContext() {
 function workoutExercises(exercises, { keepAll = true } = {}) {
   return (exercises || []).map(e => ({
     name: e.name, category: e.category, restTime: e.restTime ?? 60, logType: resolveLogType(e),
+    ...(e.setup ? { setup: e.setup } : {}),
     ...(e.supersetId ? { supersetId: e.supersetId } : {}),
+    ...(e.repRange && e.repSource !== 'coach' ? { repRange: e.repRange } : {}),
     sets: (e.sets || [])
       .filter(s => keepAll || s.done || s.weight || s.reps || s.duration || s.distance)
       .map(s => ({ weight: s.weight || s.tW || 0, reps: s.reps || s.tR || 0, distance: s.distance || 0, duration: s.duration || 0, type: s.type || 'normal',
