@@ -1,0 +1,121 @@
+/* ── Year in review ── full-screen story (yearReviewView.js) + its entry card.
+   --yr-rgb is the current slide's hue. Transform/opacity motion only; the
+   Reduce Motion kill switch in motion.css covers everything here. */
+#yearReview {
+  --yr-rgb: var(--blue-rgb);
+  position: fixed; inset: 0; z-index: 75; display: none; flex-direction: column;
+  background: var(--bg); overflow: hidden;
+  padding: calc(env(safe-area-inset-top) + 12px) 24px calc(env(safe-area-inset-bottom) + 20px);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+#yearReview.visible { display: flex; animation: m-fade var(--m-med) ease-out; }
+.yr-glow {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(110% 60% at 10% 0%, rgba(var(--yr-rgb),0.34), transparent 70%),
+    radial-gradient(90% 45% at 100% 100%, rgba(var(--yr-rgb),0.16), transparent 70%);
+}
+.yr-bars { position: relative; display: flex; gap: 4px; }
+.yr-bars span { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.18); overflow: hidden; }
+.yr-bars i { display: block; height: 100%; background: var(--text); transform: scaleX(0); transform-origin: left; }
+.yr-close {
+  position: relative; align-self: flex-end; width: 44px; height: 44px; margin: 6px -10px 0 0;
+  display: grid; place-items: center; background: none; border: 0; color: var(--text); cursor: pointer;
+}
+.yr-stage { position: relative; flex: 1; min-height: 0; overflow-y: auto; display: flex; touch-action: pan-y; }
+.yr-slide { width: 100%; margin: auto 0; padding: 8px 0 24px; }
+.yr-slide > * { animation: m-rise var(--m-slow) var(--m-ease) both; }
+.yr-slide > :nth-child(2) { animation-delay: 80ms; }
+.yr-slide > :nth-child(3) { animation-delay: 160ms; }
+.yr-slide > :nth-child(n+4) { animation-delay: 240ms; }
+
+.yr-eyebrow { font-size: 0.95rem; font-weight: var(--fw-medium); color: rgb(var(--yr-rgb)); margin-bottom: 6px; }
+.yr-big { font-size: clamp(3.2rem, 19vw, 5.4rem); font-weight: var(--fw-bold); line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.yr-big small { font-size: 1.4rem; font-weight: var(--fw-medium); letter-spacing: -0.01em; color: var(--text-muted); margin-left: 10px; }
+.yr-year { font-size: clamp(6rem, 36vw, 10rem); font-weight: var(--fw-bold); line-height: 0.95; letter-spacing: -0.06em; margin-left: -0.04em; }
+.yr-title { font-size: 2.1rem; font-weight: var(--fw-bold); line-height: 1.1; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.yr-title.big { font-size: 3rem; }
+.yr-lede { font-size: 1.3rem; line-height: 1.35; margin-top: 18px; }
+.yr-note { font-size: 1.05rem; line-height: 1.45; margin-top: 12px; }
+.yr-sub { font-size: 0.95rem; font-weight: var(--fw-medium); margin: 26px 0 4px; }
+.yr-hint, .yr-foot { font-size: 0.82rem; line-height: 1.4; color: var(--text-muted); margin-top: 18px; }
+
+.yr-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 16px; margin-top: 32px; }
+.yr-stats b { display: block; font-size: 2.1rem; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.yr-stats span { font-size: 0.9rem; color: var(--text-muted); }
+
+/* Column charts: months, weekdays, hours */
+.yr-cols { display: flex; gap: 4px; height: 170px; margin-top: 26px; }
+.yr-cols.short { height: 130px; margin-top: 20px; }
+.yr-col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+/* 44px = the count above plus the label below, so bar heights stay in proportion */
+.yr-col i { width: 100%; height: calc(var(--h) * (100% - 44px)); min-height: 2px; border-radius: 4px 4px 0 0; background: rgba(var(--yr-rgb),0.38); flex: none; }
+.yr-col.top i { background: rgb(var(--yr-rgb)); }
+.yr-col em { font-style: normal; font-size: 0.72rem; color: var(--text-muted); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.yr-col.top em { color: var(--text); font-weight: var(--fw-bold); }
+.yr-col span { height: 16px; margin-top: 6px; font-size: 0.72rem; line-height: 16px; color: var(--text-muted); white-space: nowrap; }
+
+.yr-heat { display: block; width: 100%; height: auto; margin-top: 24px; }
+.yr-heat rect { fill: rgba(255,255,255,0.09); }
+.yr-heat rect.on { fill: rgb(var(--yr-rgb)); }
+.yr-heat rect.future { fill: rgba(255,255,255,0.03); }
+
+/* Ranked rows */
+.yr-rows { margin-top: 26px; display: grid; gap: 16px; }
+.yr-rows.tight { gap: 10px; margin-top: 20px; }
+.yr-row-top { display: flex; justify-content: space-between; gap: 12px; font-size: 0.95rem; margin-bottom: 6px; }
+.yr-rows.tight .yr-row-top { margin-bottom: 4px; }
+.yr-row-top b { font-variant-numeric: tabular-nums; }
+.yr-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); }
+.yr-track i { display: block; height: 100%; border-radius: 3px; background: rgb(var(--yr-rgb)); transform-origin: left; animation: m-grow-x .7s var(--m-ease) .2s both; }
+
+.yr-card { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--border); display: grid; gap: 4px; }
+.yr-card b { font-size: 2.1rem; letter-spacing: -0.03em; line-height: 1.1; }
+.yr-card span { color: var(--text-muted); font-size: 0.95rem; }
+
+.yr-gain { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.yr-gain b { display: block; font-size: 0.98rem; }
+.yr-gain span { font-size: 0.85rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.yr-gain strong { font-size: 1.3rem; color: rgb(var(--yr-rgb)); font-variant-numeric: tabular-nums; }
+
+.yr-actions { display: grid; gap: 10px; margin-top: 36px; }
+.yr-btn {
+  min-height: 50px; border-radius: 14px; border: 1px solid var(--border); background: rgba(255,255,255,0.05);
+  color: var(--text); font: var(--fw-medium) 1rem var(--font); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.yr-btn.primary { background: var(--blue); border-color: transparent; color: var(--on-accent); font-weight: var(--fw-bold); }
+.yr-btn:active, .yr-entry-main:active { transform: scale(.98); }
+
+/* Short phones (iPhone SE) */
+@media (max-height: 700px) {
+  .yr-title { font-size: 1.8rem; }
+  .yr-title.big { font-size: 2.2rem; }
+  .yr-big { font-size: 3.4rem; }
+  .yr-note { font-size: 0.95rem; margin-top: 8px; }
+  .yr-stats { margin-top: 24px; gap: 16px; }
+  .yr-actions { margin-top: 24px; }
+  .yr-cols { height: 140px; margin-top: 18px; }
+  .yr-cols.short { height: 112px; margin-top: 14px; }
+  .yr-rows.tight { gap: 5px; margin-top: 12px; }
+  .yr-rows.tight .yr-row-top { font-size: 0.85rem; margin-bottom: 2px; }
+  .yr-rows.tight .yr-track, .yr-rows.tight .yr-track i { height: 4px; }
+  .yr-sub { margin-top: 16px; }
+  .yr-gain { padding: 8px 0; }
+  .yr-foot { margin-top: 12px; }
+}
+
+/* Entry card (Progress, and Today around New Year) */
+.yr-entry { margin: 0 0 16px; }
+.yr-entry-main {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px; text-align: left; cursor: pointer;
+  color: var(--text); font-family: var(--font); border-radius: 18px; border: 1px solid rgba(var(--amber-rgb),0.28);
+  background: linear-gradient(120deg, rgba(var(--amber-rgb),0.16), rgba(var(--amber-rgb),0.03)), var(--surface);
+}
+.yr-entry-main > span:nth-child(2) { flex: 1; min-width: 0; }
+.yr-entry-main b { display: block; font-size: 1rem; }
+.yr-entry-main small { font-size: 0.82rem; color: var(--text-muted); }
+.yr-entry-main > .lc { color: var(--text-muted); }
+.yr-entry-ico { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--amber); background: rgba(var(--amber-rgb),0.16); }
+.yr-entry-others { display: flex; align-items: center; gap: 4px; padding: 2px 4px 0; font-size: 0.82rem; color: var(--text-muted); }
+.yr-entry-others button { min-height: 44px; min-width: 52px; background: none; border: 0; color: var(--text); font: var(--fw-medium) 0.88rem var(--font); cursor: pointer; }
