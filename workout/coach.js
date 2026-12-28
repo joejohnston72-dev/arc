@@ -332,7 +332,14 @@ export function buildCoachContext(sessions, split, records, streak, allExercises
   for (const t of tmpls) { const ts = split.lastTs?.[t.id]; if (ts) lastTrainedDays[t.id] = Math.floor((nowMs - ts) / DAY_MS); }
   const daysTxt = n => n == null ? 'not logged yet' : n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n}d ago`;
   const nextTmpl = tmpls.find(t => t.id === split?.nextId);
-  const nextBlock = nextTmpl
+  const opt = split?.due === 'optional' ? split.optional : null;
+  const nextBlock = split?.due === 'rest'
+    ? `This training week is full: today is REST until Monday. Don't draft a workout unless asked; give a short observation instead.${nextTmpl ? ` Monday starts with "${nextTmpl.name}".` : ''}`
+    : opt
+    ? `Main days are covered for now. Up next: the OPTIONAL extra day "${opt.name}". Draft THIS if they train; skipping it is fine.\n`
+      + `Its exercises: ${opt.exercises.map(e => e.name).join(', ')}`
+      + (nextTmpl ? `\nAfter that the split carries on with "${nextTmpl.name}".` : '')
+    : nextTmpl
     ? `Up next: "${nextTmpl.name}" (last trained ${daysTxt(lastTrainedDays[nextTmpl.id])}). Draft THIS, progressed.\n`
       + `Its exercises: ${nextTmpl.exercises.map(e => e.name).join(', ')}\n`
       + `Split order & recency: ${tmpls.map((t, i) => `${i + 1}. ${t.name} (${daysTxt(lastTrainedDays[t.id])})`).join(' · ')}`

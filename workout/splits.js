@@ -51,17 +51,57 @@ export function nextWorkout(split, sessions) {
 // place of a workout id).
 export const REST_DAY = 'rest';
 
+// Where this Mon–Sun week stands for a split that has an optional extra day.
+// The optional workout lives in ANOTHER split, so logging it never moves the
+// rotation. → kind:
+//   'main'     — a main day is due (always, when there's no optional workout);
+//   'optional' — every main day is logged this week and the optional one isn't,
+//                or the user planned the optional one for today (`planned`);
+//   'rest'     — the week is full (main days + 1 sessions), or it's Sunday and
+//                today's session is already in.
+export function weekStatus({ split, optional, sessions, planMap, today }) {
+  const ws = split?.workouts || [];
+  const dow = (new Date(today + 'T12:00:00').getDay() + 6) % 7;   // Mon = 0
+  const monday = addDays(today, -dow), sunday = addDays(monday, 6);
+  const days = new Set(), main = new Set();
+  let count = 0, optionalDone = false;
+  for (const s of sessions || []) {
+    const d = s.date || (s.startTime || '').slice(0, 10);
+    if (!d || d > today) continue;
+    days.add(d);
+    if (d < monday) continue;
+    const i = sessionWorkoutIndex(s, split);
+    if (i >= 0) { main.add(i); count++; }
+    else if (optional && sessionWorkoutIndex(s, { workouts: [optional] }) === 0) { optionalDone = true; count++; }
+  }
+  const trainedToday = days.has(today);
+  let run = 0;   // training days in a row, up to today (or yesterday if today is still free)
+  for (let d = trainedToday ? today : addDays(today, -1); days.has(d); d = addDays(d, -1)) run++;
+
+  const planned = !!optional && !optionalDone && planMap?.[today] === optional.id;
+  let kind = 'main';
+  if (optional && ws.length) {
+    if (planned) kind = 'optional';
+    else if (count > ws.length) kind = 'rest';
+    else if (main.size === ws.length) kind = dow === 6 && trainedToday ? 'rest' : 'optional';
+  }
+  return { kind, planned, mainDone: main.size, mainTotal: ws.length, count, trainedToday, run, monday, sunday };
+}
+
 // Fill the Plan week from the active split. Walks each day from `today` to
 // `until` (YYYY-MM-DD, inclusive):
 //   - a day with a logged session is done — the split order already counts it;
 //   - a rest day gets nothing, so the rest of the split moves back one day;
 //   - a day the user assigned keeps that workout, and the rotation carries on
 //     after it if it's in the split;
-//   - any other day gets the next workout in split order.
+//   - any other day gets the next workout in split order;
+//   - with an `optional` workout, each week follows weekStatus: main days, then
+//     the optional day once, then rest until Monday.
 // → { 'YYYY-MM-DD': { rest:true } | { workoutId, auto } } for today onward
 // (days with a session are left out). Past days aren't projected.
-export function projectPlan({ split, sessions, planMap, today, until }) {
+export function projectPlan({ split, sessions, planMap, today, until, optional = null }) {
   const out = {};
+  const sim = [...(sessions || [])];   // logged + projected, so later days see earlier ones
   const ws = split?.workouts || [];
   const loggedDays = new Set((sessions || []).map(s => s.date || (s.startTime || '').slice(0, 10)));
   let idx = nextWorkout(split, sessions)?.index ?? 0;
@@ -71,12 +111,24 @@ export function projectPlan({ split, sessions, planMap, today, until }) {
     if (v === REST_DAY) { out[ds] = { rest: true }; continue; }
     if (v) {
       out[ds] = { workoutId: v, auto: false };
+      sim.push({ date: ds, workoutId: v });
       const i = ws.findIndex(w => w.id === v);
       if (i >= 0) idx = i + 1;
       continue;
     }
     if (!ws.length) continue;
-    out[ds] = { workoutId: ws[idx % ws.length].id, auto: true };
+    const st = weekStatus({ split, optional, sessions: sim, today: ds });
+    if (st.kind !== 'main') {
+      let laterPlanned = false;   // the user already put the optional day later this week
+      for (let d = addDays(ds, 1); d <= st.sunday; d = addDays(d, 1)) if (planMap?.[d] === optional.id) laterPlanned = true;
+      if (st.kind === 'rest' || laterPlanned) { out[ds] = { rest: true, auto: true }; continue; }
+      out[ds] = { workoutId: optional.id, auto: true, optional: true };
+      sim.push({ date: ds, workoutId: optional.id });
+      continue;
+    }
+    const w = ws[idx % ws.length];
+    out[ds] = { workoutId: w.id, auto: true };
+    sim.push({ date: ds, workoutId: w.id });
     idx++;
   }
   return out;
