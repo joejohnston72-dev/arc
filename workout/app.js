@@ -2,6 +2,7 @@ import { supabase }                     from '../shared/supabase.js';
 import db, { initialSync }              from '../shared/db.js';
 import { EXERCISES, CATEGORIES, CATEGORY_COLORS, muscleContributions } from './exercises.js';
 import { resolveCues } from './cues.js';
+import { familyOf, defaultAlias, groupByFamily, variationsOf, isParent } from './families.js';
 import { ROUTINE_LIBRARY } from './routineLibrary.js';
 import { MY_ROUTINES } from './myRoutines.js';
 import { nextWorkout, buildSplitsFromTemplates, copyExercises, sessionTs, pruneWeekPlan,
@@ -187,8 +188,12 @@ function resolveCanonicalName(name) {
     const key = cur.toLowerCase();
     if (seen.has(key)) break;                 // cycle guard
     seen.add(key);
-    const next = exAliases[key];
-    if (!next || next.toLowerCase() === key) break;
+    // The user's own choice wins; otherwise a listed duplicate name (families.js).
+    // An alias to itself means "keep separate", which switches the default off.
+    const own = exAliases[key];
+    const next = own ?? defaultAlias(cur);
+    if (!next) break;
+    if (next.toLowerCase() === key) { if (!own) cur = next; break; }
     cur = next;
   }
   return cur;
@@ -227,11 +232,14 @@ function canonicalizeSessions(sessions) {
 // Session loader yielding merged identities — fed to the AI coach so it reasons
 // over the same consolidated per-lift history the user sees.
 const loadSessionsCanonical = async () => canonicalizeSessions(await loadSessions());
+// All-time bests are keyed by identity, so every name for one variation shares them.
+const recordOf = name => sessionRecords?.[canonicalName(name)];
 // Persist a merge (rawName -> canonical) or, with target=null, a "separate".
 async function setExerciseAlias(rawName, canonical) {
   const key = rawName.toLowerCase();
-  if (!canonical || canonical.toLowerCase() === key) delete exAliases[key];
-  else exAliases[key] = canonical;
+  if (canonical && canonical.toLowerCase() !== key) exAliases[key] = canonical;
+  else if (defaultAlias(rawName)) exAliases[key] = rawName;   // separated from a built-in grouping
+  else delete exAliases[key];
   exAliasVersion++;
   await db.set(STORE, 'exercise-aliases', exAliases);
   db.backup();
@@ -646,7 +654,7 @@ async function startEmptyWorkout(prefill = null, backfill = null) {
 
   // One history load powers previous-performance ghosts AND PB records.
   const past = await loadSessions();
-  sessionRecords = buildRecords(workingSessions(past));
+  sessionRecords = buildRecords(workingSessions(canonicalizeSessions(past)));
 
   const allEx = await getAllExercises();
   // Started from a coach draft: the coach's reps/loads are this session's targets,
@@ -918,7 +926,7 @@ async function restoreSavedSession(saved) {
   sessionStartMs = Date.parse(activeSession.startTime) || (Date.now() - 60000);
   lastActivityMs = saved.lastActiveAt || saved.savedAt || Date.now();
   const past = await loadSessions();
-  sessionRecords = buildRecords(workingSessions(past), activeSession.id);
+  sessionRecords = buildRecords(workingSessions(canonicalizeSessions(past)), activeSession.id);
   document.getElementById('awFinishBtn').textContent = routineMode ? 'Save' : 'Finish';
   document.getElementById('awTitle').value = saved.title || activeSession.title || '';
 }
@@ -1114,7 +1122,7 @@ function lastTimeCardHTML(ex, lt) {
     : lt === 'duration' ? (fmtDuration(st.duration) || '—')
     : `${st.distance || 0}km`;
   const last = prev.length ? prev.map(st => `<span class="lt-chip">${esc(fmt(st))}</span>`).join('') : '<span class="lt-empty">First time — set the baseline</span>';
-  const rec = lt === 'weighted' ? sessionRecords?.[ex.name] : null;
+  const rec = lt === 'weighted' ? recordOf(ex.name) : null;
   const best = rec?.maxWeight
     ? `<div class="lt-row"><span class="lt-lbl">${icon('trophy', { size: 13 })} Best</span><span class="lt-best">${fmtKg(rec.maxWeight)} kg × ${rec.repsAtWeight?.[String(rec.maxWeight)] || 0}<span class="lt-sub"> · e1RM ${Math.round(rec.maxE1rm)} kg</span></span></div>`
     : '';
@@ -1153,6 +1161,7 @@ function buildExerciseBlock(ex, ei) {
   const headCols = cfg.head.map(h => `<th>${h}</th>`).join('');
   const colspan = cfg.cols.length + 2;
   const range = resolveRepRange({ name: ex.name, category: ex.category, logType: lt, repRange: ex.repRange });
+  const fam = exFamily(ex.name);
 
   block.innerHTML = `
     ${lastTimeCardHTML(ex, lt)}
@@ -1160,12 +1169,13 @@ function buildExerciseBlock(ex, ei) {
     <div class="ex-block-header" data-ei="${ei}">
       <span class="ex-grip" aria-hidden="true">${icon('grip-vertical', { size: 17 })}</span>
       <div class="ex-cat-dot" style="background:${color}"></div>
-      <div class="ex-name linked" data-open-ex="${esc(ex.name)}">${esc(ex.name)}<span class="ex-chev">${icon('chevron-right', { size: 15 })}</span></div>
+      <div class="ex-name linked" data-open-ex="${esc(ex.name)}">${esc(fam.parent)}<span class="ex-chev">${icon('chevron-right', { size: 15 })}</span></div>
       <span class="ex-reorder-sum"></span>
       <button class="ex-note-btn${ex.notes ? ' has-note' : ''}" data-ei="${ei}" aria-label="Add note" data-tip="Add note" title="Add note">${icon('pencil', { size: 16 })}</button>
       <button class="ex-cue-btn" data-cue="${esc(ex.name)}" aria-label="Form cues" data-tip="Form cues" title="Form cues">${icon('info', { size: 17 })}</button>
       <button class="ex-menu-btn" data-ei="${ei}" aria-label="Exercise options" data-tip="Options" title="Options">${icon('ellipsis', { size: 18 })}</button>
     </div>
+    ${fam.variation || isParent(fam.parent) ? `<button class="ex-variation" data-ei="${ei}" aria-label="Change variation">${esc(fam.variation || 'Standard')} ${icon('chevron-down', { size: 13 })}</button>` : ''}
     <div class="ex-rep-range" data-ex-name="${esc(ex.name)}"${ex.repSource === 'coach' ? ' data-coach="1"' : ''}>${repRangeHTML(range, ex.repSource === 'coach')}</div>
     ${setupHTML(ex, ei)}
     <div class="ex-rest-control">
@@ -1435,6 +1445,8 @@ awBody.addEventListener('click', e => {
     saveSoon();
     return;
   }
+  const varBtn = e.target.closest('.ex-variation');
+  if (varBtn) { chooseVariation(parseInt(varBtn.dataset.ei)); return; }
   const step = e.target.closest('.ex-rest-step');
   if (step) {
     const ei = parseInt(step.dataset.ei);
@@ -1715,7 +1727,7 @@ async function maybeAutoCoachNote(ei) {
 function computeExercisePBs(ei) {
   const ex = activeSession?.exercises[ei];
   if (!ex) return { pbs: [], pbSetIds: new Set(), pbBySet: new Map() };
-  return sessionPBs(ex.name, workingSetsOf(ex), sessionRecords[ex.name]); // warm-up/drop rows → their working set
+  return sessionPBs(ex.name, workingSetsOf(ex), recordOf(ex.name)); // warm-up/drop rows → their working set
 }
 
 function applyPbClasses(ei, pbSetIds, animate = false) {
@@ -1785,7 +1797,7 @@ function checkWeightSanity(ex, set, rowEl) {
   if (!rowEl) return;
   const tbody = rowEl.parentElement;
   const existing = tbody?.querySelector(`.set-warn-row[data-for="${set.id}"]`);
-  const best = sessionRecords[ex.name]?.maxWeight || set.tW || 0;
+  const best = recordOf(ex.name)?.maxWeight || set.tW || 0;
   const suspect = best > 0 && set.weight > 0 && (set.weight > best * 2 || set.weight < best * 0.4);
   rowEl.classList.toggle('warn', suspect);
   if (!suspect) { existing?.remove(); return; }
@@ -1838,6 +1850,30 @@ function closeExerciseDetail() {
   document.getElementById('exerciseDetail').classList.remove('visible');
   syncScrollLock();
 }
+// The parent's view: working sets a week across every variation, then each
+// variation's own last set. Loads are never mixed between variations.
+async function familyCardHTML(name, sessions) {
+  const { parent } = familyOf(name);
+  const { names, stats } = await familyMembers(parent);
+  if (names.length < 2) return '';
+  const WEEKS = 8, weekMs = 7 * 864e5;
+  const monday = new Date(); monday.setHours(0, 0, 0, 0); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const weeks = Array(WEEKS).fill(0);
+  for (const s of sessions) {
+    const t = parseToDate(s.date || s.startTime || '')?.getTime();
+    if (!t) continue;
+    const ago = t >= monday.getTime() ? 0 : Math.ceil((monday.getTime() - t) / weekMs);
+    if (ago >= WEEKS) continue;
+    for (const ex of s.exercises || [])
+      if (exFamily(ex.name).parent === parent) weeks[WEEKS - 1 - ago] += (ex.sets || []).filter(x => x.done && x.type !== 'warmup').length;
+  }
+  const max = Math.max(1, ...weeks);
+  const logged = names.filter(n => stats.has(n) || n === name);
+  return `<div class="ed-card"><div class="ed-card-title">All ${esc(parent)} <span class="sub">sets per week, last ${WEEKS} weeks</span></div>
+    <div class="ed-weeks">${weeks.map((n, i) => `<div><b>${n || ''}</b><i style="height:${Math.round(n / max * 44) + 2}px"></i><small>${i === WEEKS - 1 ? 'Now' : ''}</small></div>`).join('')}</div>
+    ${logged.map(n => `<button class="ed-var${n === name ? ' on' : ''}" data-name="${esc(n)}"><span>${esc(familyOf(n).variation || 'Standard')}</span><small>${esc(variationSub(stats.get(n)))}</small></button>`).join('')}</div>`;
+}
+
 async function openExerciseDetail(name) {
   if (!name) return;
   name = canonicalName(name);                  // always show the merged identity
@@ -1859,7 +1895,8 @@ async function openExerciseDetail(name) {
   }
 
   // Header
-  document.getElementById('exDetailTitle').textContent = name;
+  const fam = familyOf(name);
+  document.getElementById('exDetailTitle').textContent = fam.variation ? `${fam.parent} · ${fam.variation}` : name;
   const catEl = document.getElementById('exDetailCat');
   const cc = CATEGORY_COLORS[def.category];
   catEl.textContent = def.category || '';
@@ -1879,6 +1916,8 @@ async function openExerciseDetail(name) {
   const progCard = st && st.series.length > 1
     ? `<div class="ed-card"><div class="ed-card-title">Top set over time <span class="sub">${st.series.length} sessions</span></div>${progressionHTML(chrono, name)}</div>`
     : '';
+
+  const familyCard = await familyCardHTML(name, sessions);
 
   // Coach note — stalling / progressing, with a one-tap ask.
   let note = '';
@@ -1913,7 +1952,7 @@ async function openExerciseDetail(name) {
         : `<div class="ed-id-sub">If the app is splitting this lift across different names — a variation or one of your customs — merge them so their history counts as one.</div>`)
     + `<button class="ed-id-merge" id="edMerge">${icon('plus-circle', { size: 15 })} Merge another exercise into this</button></div>`;
 
-  document.getElementById('exDetailBody').innerHTML = heroHTML + progCard + note + targetHTML + idCard + cuesHTML + histHTML;
+  document.getElementById('exDetailBody').innerHTML = heroHTML + progCard + familyCard + note + targetHTML + idCard + cuesHTML + histHTML;
 
   // Actions (context-aware) — match by canonical so a merged identity still resolves to the live exercise
   const ei = activeSession ? (activeSession.exercises || []).findIndex(e => canonicalName(e.name) === name) : -1;
@@ -1930,6 +1969,7 @@ async function openExerciseDetail(name) {
   syncScrollLock();
 
   // Wiring
+  document.querySelectorAll('#exDetailBody .ed-var').forEach(b => b.onclick = () => openExerciseDetail(b.dataset.name));
   actEl.querySelector('#edBack2')?.addEventListener('click', () => { closeExerciseDetail(); openActiveWorkout(); });
   actEl.querySelector('#edSwap')?.addEventListener('click', () => { closeExerciseDetail(); openExPicker({ replaceEi: ei }); });
   actEl.querySelector('#edAdd')?.addEventListener('click', () => {
@@ -2319,6 +2359,40 @@ async function replaceExercise(ei, newName, newCat) {
   saveSoon();
 }
 
+// ── Variations (children) of an exercise (parent) ─────────────────────────────
+// Family of a logged name, read through its identity so a merge is respected.
+const exFamily = name => familyOf(canonicalName(name));
+
+// Every selectable variation of a parent: the library plus anything logged.
+async function familyMembers(parent) {
+  const [all, sessions] = await Promise.all([getAllExercises(), loadSessions()]);
+  const names = [...all.map(e => e.name), ...sessions.flatMap(s => (s.exercises || []).map(e => e.name))].map(canonicalName);
+  return { names: variationsOf(parent, names), stats: buildExerciseStatsMap(sessions) };
+}
+const variationSub = st => st ? `Last ${fmtKg(st.lastWeight)} × ${st.lastReps} · ${st.count} workout${st.count === 1 ? '' : 's'}` : 'No weights logged yet';
+
+// Switch a workout's exercise to another variation of the same parent.
+async function chooseVariation(ei) {
+  const ex = activeSession?.exercises[ei];
+  if (!ex) return;
+  const cur = canonicalName(ex.name), { parent } = familyOf(cur);
+  const { names, stats } = await familyMembers(parent);
+  const pick = await openSheet(parent, [
+    ...names.map(n => ({ label: `${familyOf(n).variation || 'Standard'}${n === cur ? ' ✓' : ''}`, value: n, sub: variationSub(stats.get(n)) })),
+    { label: '+ Add a variation…', value: '__new' },
+  ], 'Each variation keeps its own weights and bests.');
+  if (!pick || pick === cur || activeSession?.exercises[ei] !== ex) return;
+  let name = pick;
+  if (pick === '__new') {
+    const v = (prompt('Name the variation, e.g. rope or single arm:', '') || '').replace(/[()]/g, '').trim().slice(0, 40);
+    if (!v) return;
+    name = names.find(n => familyOf(n).variation.toLowerCase() === v.toLowerCase()) || `${parent} (${v[0].toUpperCase()}${v.slice(1)})`;
+    if (name === cur) return;
+    await ensureExercisesInRepo([{ name, category: ex.category, logType: ex.logType }]);
+  }
+  await replaceExercise(ei, name, ex.category);
+}
+
 // ── Reorder: a CSS state over the live workout DOM ────────────────────────────
 // Deliberately mirrors how focus view works (see "Targeted (focus) view" above):
 // the same #awBody markup and the same handlers stay in place, and a class on
@@ -2657,7 +2731,7 @@ function finishWarnings() {
     const done = ex.sets.filter(s => s.done);
     if (!done.length) { empty++; continue; }
     incomplete += ex.sets.length - done.length;
-    const best = sessionRecords[ex.name]?.maxWeight || 0;
+    const best = recordOf(ex.name)?.maxWeight || 0;
     for (const s of done) {
       if (best > 0 && s.weight > best * 2) suspect++;
     }
@@ -2699,7 +2773,7 @@ async function showWorkoutSummary() {
   document.getElementById('summaryPBs').innerHTML = pbCount ? `
     <div class="summary-pbs">
       ${pbs.map(p => {
-        const baseMax = sessionRecords[p.exercise]?.maxWeight || 0;
+        const baseMax = recordOf(p.exercise)?.maxWeight || 0;
         const delta = p.type === 'weight' && baseMax > 0 ? Math.round(p.weight - baseMax) : 0;
         const suffix = delta > 0 ? `+${delta} kg` : `est. 1RM ${p.est} kg`;
         return `<div class="summary-pb-row">
@@ -3132,6 +3206,18 @@ async function getAllExercises() {
   return [...builtin, ...custom.map(e => ({ ...e, custom: true }))];
 }
 
+// The library with every name folded onto its identity: one entry each, even when
+// only a duplicate name of it is in the library.
+function identityLibrary(all) {
+  const out = new Map();
+  for (const e of all) if (canonicalName(e.name) === e.name) out.set(e.name, e);
+  for (const e of all) {
+    const c = canonicalName(e.name);
+    if (!out.has(c)) out.set(c, { ...e, name: c });
+  }
+  return [...out.values()];
+}
+
 // Load the built-in library overrides into the module cache. Called at init
 // before the first render so resolveLogType/resolveCategory see them, and again
 // after each edit so they stay current.
@@ -3179,11 +3265,11 @@ const CATEGORY_SWAP_NOTE = {
   Cardio:     'Conditioning — tracked by time, not weight.',
 };
 
-function pickerRow(e) {
+function pickerRow(e, child = '') {
   return `
-    <div class="ep-item" data-name="${esc(e.name)}" data-cat="${esc(e.category)}">
+    <div class="ep-item${child ? ' ep-child' : ''}" data-name="${esc(e.name)}" data-cat="${esc(e.category)}">
       <span class="ep-cat-pill" style="background:${CATEGORY_COLORS[e.category]||'#8e8e9a'}">${esc(e.category)}</span>
-      <span class="ep-ex-name">${esc(e.name)}</span>
+      <span class="ep-ex-name">${esc(child ? child : e.name)}</span>
       ${e.custom ? '<span style="font-size:0.65rem;color:var(--text-muted)">Custom</span>' : ''}
     </div>`;
 }
@@ -3226,7 +3312,7 @@ function bindPickerItems(listEl) {
 
 async function renderExPicker() {
   const q    = document.getElementById('epSearch').value.toLowerCase();
-  const all  = await getAllExercises();
+  const all  = identityLibrary(await getAllExercises());
   const swap = epReplaceEi !== null;
   const listEl   = document.getElementById('epList');
   const headEl   = document.getElementById('epReplaceHead');
@@ -3259,7 +3345,10 @@ async function renderExPicker() {
     const stats = buildExerciseStatsMap(sessions);
     const sameCat = all.filter(e => e.category === origCat && e.name !== origName);
     // same category first (already filtered), then co-occurrence, then frequency.
+    const fam = exFamily(origName || '').parent.toLowerCase();
+    const sib = e => exFamily(e.name).parent.toLowerCase() === fam ? 1 : 0;
     sameCat.sort((a, b) =>
+      sib(b) - sib(a) ||                                       // other variations first
       (co[b.name] || 0) - (co[a.name] || 0) ||
       (stats.get(b.name)?.count || 0) - (stats.get(a.name)?.count || 0) ||
       a.name.localeCompare(b.name));
@@ -3270,7 +3359,7 @@ async function renderExPicker() {
       ? matches.map((e, i) => swapMatchCard(e, stats.get(e.name), i === 0)).join('')
       : `<div class="routines-empty">No other ${esc(origCat)} exercises yet — search above.</div>`;
     const restHTML = rest.length
-      ? `<div class="ep-else-head">Everything else in ${esc(origCat)}</div>${rest.map(pickerRow).join('')}`
+      ? `<div class="ep-else-head">Everything else in ${esc(origCat)}</div>${rest.map(e => pickerRow(e)).join('')}`
       : '';
 
     listEl.innerHTML = `
@@ -3288,7 +3377,10 @@ async function renderExPicker() {
     matchesSearch(`${e.name} ${e.category}`, q)
   );
 
-  listEl.innerHTML = filtered.map(pickerRow).join('') + `
+  listEl.innerHTML = groupByFamily(filtered).map(g => g.items.length < 2 ? pickerRow(g.items[0])
+    : `<div class="ep-family">${esc(g.parent)} <span>${g.items.length} variations</span></div>${
+        variationsOf(g.parent, g.items.map(e => e.name)).map(n => pickerRow(g.items.find(e => e.name === n), familyOf(n).variation || 'Standard')).join('')}`
+  ).join('') + `
     <div class="ep-custom-row">
       <button class="ep-custom-btn" id="epAddCustom">+ Create custom exercise</button>
     </div>`;
@@ -3377,12 +3469,14 @@ function baseOf(name) {
 // equipments (cable vs dumbbell) never match, so their weights never cross over.
 function prevPerfFrom(sessions, exerciseName) {
   const tBase = baseOf(exerciseName), tEq = equipOf(exerciseName);
+  const canon = canonicalName(exerciseName), listed = familyOf(exerciseName).listed;
   let sameEquip = null, oneUnspecified = null;
   for (const s of sessions) {
     if (s.id === activeSession?.id) continue;
     for (const e of (s.exercises || [])) {
       if (!e.sets?.length) continue;
-      if (e.name === exerciseName) return e;                 // tier 1: exact
+      if (canonicalName(e.name) === canon) return e;         // tier 1: same variation
+      if (listed && familyOf(e.name).listed) continue;       // two known variations never share loads
       if (baseOf(e.name) !== tBase) continue;
       const eq = equipOf(e.name);
       if (eq === tEq) { sameEquip ||= e; }                   // tier 2: same equipment
@@ -5256,6 +5350,7 @@ function sparklineSVG(vals, { w = 52, h = 16, stroke = 1.6, color = 'var(--blue)
 
 // ── Your splits (Library tab) ─────────────────────────────────────────────────
 let libOthersOpen = false;          // Library → "Other splits" disclosure
+const libOpenFamilies = new Set();  // Library → expanded parent exercises
 const libOpenCats = new Set();      // Library → expanded exercise categories
 function renderYourSplits(el, splits, active, sessions) {
   const next = nextWorkout(active, sessions);
@@ -5596,7 +5691,7 @@ async function renderLibrary() {
   const templates = active?.workouts || [];
   // Hide exercises that have been merged into another identity — they show under
   // the canonical exercise now, not as their own library row.
-  const visible = all.filter(e => canonicalName(e.name) === e.name);
+  const visible = identityLibrary(all);
   const stats = buildExerciseStatsMap(sessions);
   const setsByCat = {};
   weeklySetsByCategory(sessions).rows.forEach(r => { setsByCat[r.cat] = r.perWk; });
@@ -5664,8 +5759,18 @@ async function renderLibrary() {
         <span class="lib-group-count">${exs.length}</span>${setsLbl || '<span style="margin-left:auto"></span>'}
         <span class="ld-chev">${icon('chevron-right', { size: 14 })}</span>
       </button>
-      <div class="lib-group-body"${open ? '' : ' hidden'}>${rows.map(e => libraryRow(e, stats.get(e.name))).join('')}</div>`;
+      <div class="lib-group-body"${open ? '' : ' hidden'}>${groupByFamily(rows).map(g => libraryFamily(g, stats, !!q)).join('')}</div>`;
   }).join('');
+
+  el.querySelectorAll('.lib-family').forEach(head => {
+    head.onclick = () => {
+      const k = head.dataset.family, open = head.getAttribute('aria-expanded') !== 'true';
+      if (open) libOpenFamilies.add(k); else libOpenFamilies.delete(k);
+      head.setAttribute('aria-expanded', open);
+      head.nextElementSibling.hidden = !open;
+      if (open) flash(head.nextElementSibling, 'm-open');
+    };
+  });
 
   el.querySelectorAll('.lib-group-head').forEach(head => {
     head.onclick = () => {
@@ -5681,12 +5786,28 @@ async function renderLibrary() {
   });
 }
 
-function libraryRow(e, st) {
+// A parent exercise: one row that opens to its variations. A parent with a single
+// variation is just that exercise's row.
+function libraryFamily(g, stats, forceOpen) {
+  if (g.items.length < 2) return libraryRow(g.items[0], stats.get(g.items[0].name));
+  const logged = g.items.map(e => stats.get(e.name)).filter(Boolean);
+  const last = logged.length ? `Last: ${relTime(Math.max(...logged.map(s => s.lastTs)))}` : 'Never logged';
+  const open = forceOpen || libOpenFamilies.has(g.parent);
+  return `
+    <button class="lib-family" data-family="${esc(g.parent)}" aria-expanded="${open}">
+      <span class="lib-family-name">${esc(g.parent)}</span>
+      <span class="lib-family-sub">${g.items.length} variations · ${last}</span>
+      <span class="ld-chev">${icon('chevron-right', { size: 14 })}</span>
+    </button>
+    <div class="lib-family-body"${open ? '' : ' hidden'}>${g.items.map(e => libraryRow(e, stats.get(e.name), familyOf(e.name).variation || 'Standard')).join('')}</div>`;
+}
+
+function libraryRow(e, st, label = e.name) {
   if (!st) {
     return `
       <div class="lib-row never" data-cue="${esc(e.name)}">
         <div class="lib-row-l1">
-          <span class="lib-row-name">${esc(e.name)}</span>
+          <span class="lib-row-name">${esc(label)}</span>
           ${e.custom ? '<span class="lib-custom-badge">Custom</span>' : '<span class="lib-row-never">Never logged</span>'}
         </div>
       </div>`;
@@ -5695,7 +5816,7 @@ function libraryRow(e, st) {
   return `
     <div class="lib-row" data-cue="${esc(e.name)}">
       <div class="lib-row-l1">
-        <span class="lib-row-name">${esc(e.name)}</span>
+        <span class="lib-row-name">${esc(label)}</span>
         <span class="lib-row-pb">${icon('trophy', { size: 12 })} ${fmtKg(st.pbWeight)} × ${st.pbReps}</span>
       </div>
       <div class="lib-row-l2">
