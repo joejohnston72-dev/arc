@@ -848,8 +848,14 @@ document.getElementById('activeWorkout').addEventListener('focusout', () => fitA
 // Back from the background: re-measure now and again as iOS settles, since it may
 // not fire another viewport event once the real size is known.
 function refitAfterResume() {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible') {
+    // Leaving with the keyboard up is what strands the viewport offset: close it first.
+    const a = document.activeElement;
+    if (isTextField(a) && document.getElementById('activeWorkout').contains(a)) a.blur();
+    return;
+  }
   [0, 150, 500, 1200].forEach(ms => setTimeout(fitActiveWorkout, ms));
+  [150, 1200].forEach(ms => setTimeout(realignPage, ms));
 }
 document.addEventListener('visibilitychange', refitAfterResume);
 window.addEventListener('pageshow', refitAfterResume);
@@ -866,18 +872,30 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('scroll', fitActiveWorkout);
 }
 
-// iOS 26 keyboard bug (WebKit 297779): after the keyboard closes, the visual
-// viewport can keep a stale offset, so fixed layers (tab bar, headers) sit shifted
-// until something forces a re-layout. A 1px scroll round-trip makes WebKit
-// recompute it. Runs only once focus has really left all text fields.
-document.addEventListener('focusout', () => {
-  setTimeout(() => {
-    const a = document.activeElement;
-    if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return;
-    window.scrollBy(0, 1);
-    window.scrollBy(0, -1);
-  }, 300);
-});
+// iOS viewport bugs (WebKit 297779, 254861): after the keyboard closes, or on
+// return from another app, WebKit can keep a stale page offset. Fixed layers then
+// sit shifted, or draw in the right place while taps land where they used to be.
+// A 1px scroll round-trip makes it recompute. With the scroll lock on, the page has
+// nothing to scroll and the round-trip would do nothing, so make 2px of room for it
+// (invisible: everything on screen is fixed). Skipped while a text field is focused.
+const isTextField = el => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+let realigning = false;
+function realignPage() {
+  if (realigning || isTextField(document.activeElement)) return;
+  const locked = () => document.body.classList.contains('scroll-locked');
+  if (!locked()) { window.scrollBy(0, 1); window.scrollBy(0, -1); return; }
+  realigning = true;
+  const root = document.documentElement;
+  root.style.minHeight = 'calc(100% + 2px)';
+  window.scrollTo(0, 1);
+  // Two frames, so WebKit commits the first scroll instead of merging the pair.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (locked()) window.scrollTo(0, 0);   // unlocked meanwhile → its own restore wins
+    root.style.minHeight = '';
+    realigning = false;
+  }));
+}
+document.addEventListener('focusout', () => setTimeout(realignPage, 300));
 
 // Coach keyboard fit. #secCoach is a fixed column pinned above the tab bar, but on
 // iOS the keyboard only shrinks the VISUAL viewport — the composer ended up under
