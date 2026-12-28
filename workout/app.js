@@ -19,6 +19,8 @@ import { makeCategoryResolver, wasLegacyGuess } from './categorize.js';
 import { icon, renderIcons } from '../shared/icons.js';
 import { dismissSuggestion } from '../shared/suggestions.js';
 import { reveal, countUpAll, flash, sparks, quiet } from './motion.js';
+import { buildYearReview, reviewYears } from './yearReview.js';
+import { openYearReview, yearReviewCardHTML } from './yearReviewView.js';
 // Local calendar day (YYYY-MM-DD). toISOString() is UTC, which files anything
 // between midnight and 1am BST (or evenings in the Americas) under the wrong day.
 const localYMD = (d = new Date()) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -773,7 +775,7 @@ function unlockBodyScroll() {
 }
 const OVERLAY_OPEN_SELECTOR =
   '#activeWorkout.visible, #exercisePicker.visible, #routineLibrary.visible, ' +
-  '#libraryDetail.visible, #splitEditor.visible, #historyDetail.visible, #exerciseDetail.visible, #workoutSummary.visible, .modal-backdrop.open';
+  '#libraryDetail.visible, #splitEditor.visible, #historyDetail.visible, #exerciseDetail.visible, #workoutSummary.visible, #yearReview.visible, .modal-backdrop.open';
 function syncScrollLock() {
   if (document.querySelector(OVERLAY_OPEN_SELECTOR)) lockBodyScroll();
   else unlockBodyScroll();
@@ -4458,7 +4460,9 @@ async function renderDashboard() {
       <span class="dash-weekmeta">Week ${weekNo} · day ${dayNo}</span>
     </div>
     ${heroHTML}
+    ${seasonalReviewCard(sessions, now)}
     ${tilesHTML}`;
+  wireYearReview(dashTop);
 
   // Wire the hero + tiles
   const startBtn = dashTop.querySelector('.next-start[data-tid]');
@@ -4625,6 +4629,7 @@ async function renderStats() {
   if (!statsMonth) statsMonth = { y: now.getFullYear(), m: now.getMonth() };
 
   el.innerHTML = seg + `
+    ${yearReviewCardHTML(reviewYears(sessions))}
     ${monthlyViewHTML(sessions, statsMonth.y, statsMonth.m)}
 
     <div class="stats-totals">
@@ -4656,6 +4661,7 @@ async function renderStats() {
     </div>
   `;
   wireSeg();
+  wireYearReview(el);
 
   // PR timeline rows → exercise detail
   el.querySelectorAll('.pr-info[data-ex]').forEach(r => r.onclick = () => openExerciseDetail(r.dataset.ex));
@@ -4689,6 +4695,29 @@ async function renderStats() {
   };
   document.getElementById('statsExSelect').onchange = e => { statsExercise = e.target.value; renderProg(); };
   renderProg();
+}
+
+// ── Year in review ────────────────────────────────────────────────────────────
+function wireYearReview(root) {
+  root.querySelectorAll('.yr-entry [data-year]').forEach(b => b.onclick = () => showYearReview(+b.dataset.year));
+}
+async function showYearReview(year) {
+  const [sessions, { target, sick }] = await Promise.all([loadSessionsCanonical(), getStreakSettings()]);
+  const review = buildYearReview(sessions, year, { target, sick });
+  if (!review) return;
+  // Newest year opened: looking back at 2024 must not bring this year's card back.
+  try { localStorage.setItem('arc-year-review-seen', String(Math.max(year, +localStorage.getItem('arc-year-review-seen') || 0))); } catch (_) {}
+  openYearReview(review);
+  if (activeTab === 'Dashboard') renderDashboard();   // drops the Today card once opened
+}
+// Today carries the card from mid-December to the end of January, until that
+// year's review has been opened. It lives in Progress all year round.
+function seasonalReviewCard(sessions, now = new Date()) {
+  const m = now.getMonth();
+  const year = m === 11 && now.getDate() >= 15 ? now.getFullYear() : m === 0 ? now.getFullYear() - 1 : null;
+  if (!year || !reviewYears(sessions).includes(year)) return '';
+  try { if (+localStorage.getItem('arc-year-review-seen') >= year) return ''; } catch (_) {}
+  return yearReviewCardHTML([year], now);
 }
 
 // ── Calendar day tap → open/edit that day, or backfill an empty day ──────────
