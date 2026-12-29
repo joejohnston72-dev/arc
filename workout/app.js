@@ -2413,16 +2413,50 @@ async function familyMembers(parent) {
 }
 const variationSub = st => st ? `Last ${st.last} · ${st.count} workout${st.count === 1 ? '' : 's'}` : 'Not logged yet';
 
+// The variation menu: one list, logged variations first, tinted in the muscle's
+// colour. Resolves with a name, '__new', or null.
+function openVariationSheet(parent, names, stats, cur, color = '#4bafdc') {
+  return new Promise(resolve => {
+    const row = n => {
+      const st = stats.get(n), on = n === cur, line = setupFor(n);
+      return `<button class="var-row${on ? ' on' : ''}" data-name="${esc(n)}"${on ? ' aria-current="true"' : ''}>
+        <span class="var-dot">${on ? icon('check', { size: 14 }) : ''}</span>
+        <span class="var-main"><b>${esc(familyOf(n).variation || 'Standard')}</b>${line ? `<small>${esc(line)}</small>` : ''}</span>
+        ${st ? `<span class="var-stat"><b>${esc(st.last)}</b><small>${st.count} workout${st.count === 1 ? '' : 's'}</small></span>` : ''}
+      </button>`;
+    };
+    // Most used first; the current one leads even when it has never been logged.
+    const count = n => stats.get(n)?.count || 0;
+    const used = names.filter(n => n === cur || count(n)).sort((a, b) => (b === cur) - (a === cur) || count(b) - count(a));
+    const rest = names.filter(n => !used.includes(n));
+    const group = (label, note, list) => list.length
+      ? `<div class="var-head"><span>${label}</span><span>${note}</span></div><div class="var-list">${list.map(row).join('')}</div>` : '';
+    const back = document.createElement('div');
+    back.className = 'modal-backdrop open';
+    back.innerHTML = `<div class="modal var-sheet" role="dialog" aria-modal="true" aria-label="${esc(parent)} variations" style="--vc:${color}">
+      <div class="var-top"><div><p class="modal-title">${esc(parent)}</p><div class="var-note">Each variation keeps its own weights and bests.</div></div>
+        <button class="var-x" data-close aria-label="Close">${icon('x', { size: 18 })}</button></div>
+      <div class="var-scroll">${group('Your variations', used.some(count) ? 'Last top set' : '', used)}${group('Not logged yet', '', rest)}</div>
+      <button class="var-add" data-name="__new">${icon('plus', { size: 17 })} Add a variation</button>
+    </div>`;
+    document.body.appendChild(back);
+    syncScrollLock();
+    const close = v => { back.remove(); syncScrollLock(); resolve(v); };
+    back.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (e.target === back || btn?.hasAttribute('data-close')) return close(null);
+      if (btn?.dataset.name) close(btn.dataset.name);
+    });
+  });
+}
+
 // Switch a workout's exercise to another variation of the same parent.
 async function chooseVariation(ei) {
   const ex = activeSession?.exercises[ei];
   if (!ex) return;
   const cur = canonicalName(ex.name), { parent } = familyOf(cur);
   const { names, stats } = await familyMembers(parent);
-  const pick = await openSheet(parent, [
-    ...names.map(n => ({ label: `${familyOf(n).variation || 'Standard'}${n === cur ? ' ✓' : ''}`, value: n, sub: variationSub(stats.get(n)) })),
-    { label: '+ Add a variation…', value: '__new' },
-  ], 'Each variation keeps its own weights and bests.');
+  const pick = await openVariationSheet(parent, names, stats, cur, CATEGORY_COLORS[ex.category]);
   if (!pick || pick === cur || activeSession?.exercises[ei] !== ex) return;
   let name = pick;
   if (pick === '__new') {
