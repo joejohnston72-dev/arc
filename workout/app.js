@@ -2353,12 +2353,17 @@ async function replaceExercise(ei, newName, newCat) {
   const def = allEx.find(x => x.name === newName);
   const logType = prev?.logType || def?.logType || exLogType(newName, newCat);
 
-  const { repSource, setup, ...keep } = old;   // a coach rep target and setup line belonged to the old exercise
+  // A coach rep target and the plan's setup line belong to the old exercise. Keep
+  // the plan aside, so switching away and back restores its line and rep target.
+  const { repSource, setup, planned: before, ...keep } = old;
+  const planned = before || { name: old.name, setup, repRange: old.repRange };
+  const back = canonicalName(planned.name) === canonicalName(newName);
   activeSession.exercises[ei] = {
     ...keep,
     name: newName, category: newCat, logType,
     notes: '', carriedNote: prev?.notes || '',
-    repRange: def?.repRange || null,
+    repRange: (back && planned.repRange) || def?.repRange || null,
+    ...(back ? (planned.setup ? { setup: planned.setup } : {}) : { planned }),
     prevPerf: prev ? prev.sets.slice(0,3).map(s => `${fmtKg(s.weight)}×${s.reps}`).join(', ') : null,
     prevSets: prev?.sets || null,
     restTime: old.restTime ?? prev?.restTime ?? 60,
@@ -2385,9 +2390,22 @@ const exFamily = name => familyOf(canonicalName(name));
 async function familyMembers(parent) {
   const [all, sessions] = await Promise.all([getAllExercises(), loadSessions()]);
   const names = [...all.map(e => e.name), ...sessions.flatMap(s => (s.exercises || []).map(e => e.name))].map(canonicalName);
-  return { names: variationsOf(parent, names), stats: buildExerciseStatsMap(sessions) };
+  // Counted here, not from the stats map: that skips 0 kg sets, so pull-ups done
+  // at bodyweight would vanish from "last" and the workout count.
+  const stats = new Map();
+  for (const s of sessions) for (const e of s.exercises || []) {   // newest first
+    const c = canonicalName(e.name);
+    if (familyOf(c).parent.toLowerCase() !== parent.toLowerCase()) continue;
+    const done = workingSetsOf(e).filter(x => x.done && x.type !== 'warmup' && x.type !== 'dropset' && (x.reps || x.duration || x.distance));
+    if (!done.length) continue;
+    const m = stats.get(c);
+    if (m) { m.count++; continue; }
+    const top = done.reduce((a, b) => ((b.weight || 0) > (a.weight || 0) ? b : a));
+    stats.set(c, { last: setPrevText(top.weight ? resolveLogType(e) : (e.logType === 'duration' || e.logType === 'cardio') ? e.logType : 'bodyweight', top), count: 1 });
+  }
+  return { names: variationsOf(parent, names), stats };
 }
-const variationSub = st => st ? `Last ${fmtKg(st.lastWeight)} × ${st.lastReps} · ${st.count} workout${st.count === 1 ? '' : 's'}` : 'No weights logged yet';
+const variationSub = st => st ? `Last ${st.last} · ${st.count} workout${st.count === 1 ? '' : 's'}` : 'Not logged yet';
 
 // Switch a workout's exercise to another variation of the same parent.
 async function chooseVariation(ei) {
@@ -2910,7 +2928,7 @@ async function saveWorkout(opts) {
     // Strip transient/derived fields. `carriedNote` (last session's note, shown
     // once) is intentionally dropped so a note surfaces for exactly one session
     // and never propagates further — only a note you type this session persists.
-    exercises: activeSession.exercises.map(({ prevPerf, prevSets, carriedNote, ...e }) => ({
+    exercises: activeSession.exercises.map(({ prevPerf, prevSets, carriedNote, planned, ...e }) => ({
       ...e,
       // Live-editor fields go; the targets shown for each set are kept as
       // targetWeight/targetReps so a planned-vs-done comparison survives.
