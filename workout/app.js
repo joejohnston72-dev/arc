@@ -850,8 +850,9 @@ document.getElementById('activeWorkout').addEventListener('focusout', () => fitA
 function refitAfterResume() {
   if (document.visibilityState !== 'visible') {
     // Leaving with the keyboard up is what strands the viewport offset: close it first.
+    // Any field over a locked page counts (picker search, plate calculator, setup…).
     const a = document.activeElement;
-    if (isTextField(a) && document.getElementById('activeWorkout').contains(a)) a.blur();
+    if (isTextField(a) && document.body.classList.contains('scroll-locked')) a.blur();
     return;
   }
   [0, 150, 500, 1200].forEach(ms => setTimeout(fitActiveWorkout, ms));
@@ -859,6 +860,8 @@ function refitAfterResume() {
 }
 document.addEventListener('visibilitychange', refitAfterResume);
 window.addEventListener('pageshow', refitAfterResume);
+// Control Centre, a banner or Siri takes focus without ever hiding the page.
+window.addEventListener('focus', refitAfterResume);
 function unfitActiveWorkout() {
   cancelAnimationFrame(fitRaf);
   const aw = document.getElementById('activeWorkout');
@@ -896,6 +899,14 @@ function realignPage() {
   }));
 }
 document.addEventListener('focusout', () => setTimeout(realignPage, 300));
+// Also watch the keyboard itself: re-rendering a row removes its focused input, and
+// WebKit then closes the keyboard without a focusout.
+let kbWasOpen = false;
+window.visualViewport?.addEventListener('resize', () => {
+  const open = window.innerHeight - window.visualViewport.height > 80;
+  if (kbWasOpen && !open) [100, 500].forEach(ms => setTimeout(realignPage, ms));
+  kbWasOpen = open;
+});
 
 // Coach keyboard fit. #secCoach is a fixed column pinned above the tab bar, but on
 // iOS the keyboard only shrinks the VISUAL viewport — the composer ended up under
