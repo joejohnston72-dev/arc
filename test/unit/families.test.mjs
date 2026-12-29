@@ -1,5 +1,6 @@
 // Exercise families: parent/variation lookup and default aliases.
 //   node test/unit/families.test.mjs
+import { EXERCISES } from '../../workout/exercises.js';
 import { FAMILIES, familyOf, defaultAlias, groupByFamily, variationsOf } from '../../workout/families.js';
 
 let pass = 0, fail = 0;
@@ -22,6 +23,23 @@ eq(defaultAlias('Standing cable crunch'), 'Standing Cable Crunch', 'case-only du
 eq(familyOf('Overhead Tricep Pushdown').parent, 'Tricep Pushdown', 'back supported is a pushdown');
 eq(familyOf('Overhead Tricep Pushdown').variation, 'Back supported', 'back supported label');
 eq(familyOf('Overhead Tricep Extension (Rope)').parent, 'Overhead Tricep Extension', 'overhead rope');
+
+// Bodyweight and added weight share one history.
+for (const [a, b] of [['Pull Up (Weighted)', 'Pull Up'], ['Push Up (Weighted)', 'Push Up'], ['Triceps Dip (Weighted)', 'Tricep Dip'],
+  ['Crunch (Weighted)', 'Crunch'], ['Sit Up (Weighted)', 'Sit Up']]) eq(defaultAlias(a), b, `${a} = ${b}`);
+
+// The library offers no variation twice under one parent.
+const labels = new Map();
+for (const { name } of EXERCISES) {
+  if (defaultAlias(name)) continue;
+  const f = familyOf(name), k = `${f.parent}|${f.variation}`.toLowerCase();
+  if (labels.has(k)) eq(name, labels.get(k), 'two library names, one label');
+  labels.set(k, name);
+}
+for (const [p, rows] of FAMILIES) for (const [v, id] of rows) {
+  const other = labels.get(`${p}|${v}`.toLowerCase());
+  if (other) eq(other, id, `${p}, ${v} listed once`);
+}
 
 // Unlisted names.
 eq(familyOf('Tricep Pushdown (Ankle strap)'), { parent: 'Tricep Pushdown', variation: 'Ankle strap', listed: false }, 'fallback');
