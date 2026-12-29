@@ -413,6 +413,15 @@
     .cp-prio-chip .cp-prio-tag { font-size:0.66rem; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; }
     .lib-cue-hint { font-size:0.66rem; color:var(--blue); margin-left:auto; white-space:nowrap; }
     .ex-prev-note { font-size:0.72rem; color:var(--text-muted); margin-bottom:8px; padding-left:16px; }
+    .ex-prev-note-x { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; margin:-10px 0 -10px 2px; padding:0; vertical-align:middle; border:0; background:none; color:var(--text-muted); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    /* Cardio: intervals or steady */
+    .cardio-type { display:flex; margin:0 0 12px 16px; padding:3px; border-radius:12px; background:var(--surface2); }
+    .cardio-type button { flex:1; min-height:36px; border:0; border-radius:9px; background:none; color:var(--text-muted); font:inherit; font-size:0.85rem; font-weight:500; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .cardio-type button[aria-pressed="true"] { background:rgba(var(--blue-rgb),0.18); color:var(--blue); }
+    .ex-work-value { font-size:0.85rem; font-weight:700; min-width:48px; text-align:center; font-variant-numeric:tabular-nums; color:var(--orange); }
+    .ivl-start { display:flex; align-items:center; justify-content:center; gap:7px; width:calc(100% - 16px); min-height:44px; margin:2px 0 12px 16px; border:1px solid rgba(var(--blue-rgb),0.4); border-radius:12px; background:rgba(var(--blue-rgb),0.12); color:var(--blue); font:inherit; font-size:0.9rem; font-weight:700; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .ivl-start[hidden] { display:none; }
+    .ivl-start.on { background:none; border-color:var(--border); color:var(--text-muted); }
     .ex-rep-range { font-size:0.72rem; font-weight:500; color:var(--blue); margin:-4px 0 8px; padding-left:16px; min-height:1em; }
     .ex-variation { display:inline-flex; align-items:center; gap:4px; margin:-2px 0 8px 16px; padding:5px 11px; min-height:30px; border:1px solid var(--border); border-radius:999px; background:var(--surface2); color:var(--text); font:inherit; font-size:0.8rem; font-weight:600; cursor:pointer; -webkit-tap-highlight-color:transparent; }
     .ep-family { padding:14px 0 4px; font-size:0.92rem; font-weight:700; color:var(--text); }
@@ -606,7 +615,7 @@
       cursor:pointer; -webkit-tap-highlight-color:transparent;
     }
     .rest-preset.active { background:var(--blue); color:var(--on-accent); border-color:var(--blue); }
-    .ex-rest-step {
+    .ex-rest-step, .ex-work-step {
       width:28px; height:28px; border-radius:8px; border:1px solid rgba(255,255,255,0.15);
       background:var(--surface); color:var(--text); font-size:1rem; cursor:pointer;
       display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent;
@@ -1618,6 +1627,7 @@
     #restBarFill { background:rgba(var(--blue-rgb),0.12); }
     .rest-bar-step { background:none; border-color:var(--border); border-radius:10px; }
     .rest-bar-skip { border-radius:10px; }
+    #restBar.hard .rest-bar-name, #restBar.hard .rest-bar-count { color:var(--orange); }
     #restBar.done-state { background:rgba(var(--green-rgb),0.14); border-color:rgba(var(--green-rgb),0.7); animation:restPulse 1.2s var(--ease) infinite; }
     @keyframes restPulse {
       0%,100% { box-shadow:0 0 0 0 rgba(var(--green-rgb),0); }

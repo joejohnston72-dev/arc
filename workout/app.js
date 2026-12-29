@@ -11,6 +11,7 @@ import { buildRecords, sessionPBs, e1RM,
          getStreakSettings, saveStreakSettings, computeStreak, computeMilestones, currentIllness } from './achievements.js';
 import { asWorkingSet, workingSetsOf, workingSessions } from './workingSet.js';
 import { weightNudge } from './weightNudge.js';
+import { CARDIO_MODES, DEFAULT_ROUNDS, DEFAULT_WORK, cardioSecs, cardioMode, cardioSummary } from './cardio.js';
 import { lifetimeTotals, weeklyVolumeHTML, muscleBalanceHTML,
          exerciseFrequency, progressionHTML, monthlyViewHTML, weeklySetsByCategory } from './stats.js';
 import { assembleContext, callCoach, validateRoutine, normName } from './coach.js';
@@ -287,6 +288,8 @@ function parseTime(str, asMinutes = false) {
   return Math.round(asMinutes ? n * 60 : n);
 }
 const isCardioEx = ex => ex?.category === 'Cardio' || resolveLogType(ex) === 'cardio';
+// The cardio type of an exercise that is tracked by time; null for anything else.
+const cardioModeOf = ex => isCardioEx(ex) && ['duration', 'cardio'].includes(resolveLogType(ex)) ? cardioMode(ex) : null;
 // Live stopwatch mask for time entry: the digits fill mm:ss from the right, so
 // typing "2000" → "20:00" (20 min), "230" → "02:30", "45" → "00:45". Returns the
 // formatted text and the value in seconds.
@@ -629,19 +632,77 @@ function ghosts2For(prevSets, tpl, si, type, preferTemplate = false) {
 
 function freshSet(tpl, prevSets, si, preferTemplate = false) {
   const { tW, tR } = ghostsFor(prevSets, tpl, si, preferTemplate);
+  const tD = tpl?.duration || prevSets?.[si]?.duration || null;   // timed work follows the plan first
   const type = tpl?.type === 'warmup' || tpl?.type === 'dropset' ? tpl.type : 'normal';
   return {
     id: uid(),
     type,
     weight: 0, reps: 0, done: false,
     touched: { weight: false, reps: false },
-    tW, tR,
+    tW, tR, ...(tD ? { tD } : {}),
     // Planned reps drive the weight pointer's band. Only a coach draft prescribes
     // today's reps; a split template's reps are just numbers saved from an old
     // session, so they must not shrink the band (8–12 lift, old 6s → 8 reps = ▲).
     pR: preferTemplate ? (parseInt(tpl?.reps) || null) : null,
     ...(type !== 'normal' ? ghosts2For(prevSets, tpl, si, type, preferTemplate) : {}),
   };
+}
+
+// Everything about a cardio exercise that depends on its type. The plan sets the
+// rounds and times; "last time" only looks at sessions of the same type, so a
+// 30-minute climb never fills in an interval session. plan = { sets, restTime }.
+function cardioFields(past, name, mode, plan = null) {
+  const prev = prevPerfFrom(past, name, mode);
+  let sets = plan?.sets?.length ? plan.sets.map(s => ({ ...s, duration: cardioSecs(s) || s.tD })) : null;
+  if (!sets && mode === 'intervals')
+    sets = prev ? prev.sets.map(s => ({ duration: cardioSecs(s) })) : Array.from({ length: DEFAULT_ROUNDS }, () => ({ duration: DEFAULT_WORK }));
+  if (!sets) sets = [{}];
+  return {
+    cardioMode: mode,
+    restTime: plan?.restTime ?? prev?.restTime ?? 60,
+    carriedNote: prev ? [cardioSummary(prev.sets, fmtDuration), prev.notes].filter(Boolean).join(', ') : '',
+    prevPerf: null,
+    prevSets: prev?.sets || null,
+    sets: sets.map((s, i) => ({ ...freshSet({ ...s, reps: 0 }, prev?.sets || null, i), distance: 0 })),
+  };
+}
+
+// Switch between intervals and steady. Finished sets stay; the other type's plan
+// is kept on the exercise, so switching back restores it.
+async function setCardioMode(ei, mode) {
+  const ex = activeSession?.exercises[ei];
+  const cur = ex && cardioModeOf(ex);
+  if (!cur || cur === mode) return;
+  const past = await loadSessions();
+  if (activeSession?.exercises[ei] !== ex) return;
+  if (ivl?.exId === ex.id) skipRest();
+  const plans = { ...ex.cardioPlans, [cur]: { restTime: ex.restTime, setup: ex.setup, sets: ex.sets.map(s => ({ duration: s.duration || s.tD || 0 })) } };
+  const plan = plans[mode];
+  const f = cardioFields(past, ex.name, mode, plan);
+  const done = ex.sets.filter(s => s.done);
+  if (routineMode) f.sets = f.sets.map(s => ({ ...s, duration: s.tD || 0 }));
+  Object.assign(ex, f, { cardioPlans: plans, setup: plan?.setup || '', sets: [...done, ...f.sets.slice(done.length)] });
+  renderActiveSession();
+  saveSoon();
+}
+
+// Hard time of the rounds still to do.
+const workSecs = ex => { const s = ex.sets.find(x => !x.done) || ex.sets.at(-1); return s?.duration || s?.tD || DEFAULT_WORK; };
+function stepWork(ei, delta) {
+  const ex = activeSession?.exercises[ei];
+  if (!ex) return;
+  const secs = Math.max(15, workSecs(ex) + delta);
+  for (const s of ex.sets) {
+    if (s.done) continue;
+    s.tD = secs;
+    if (routineMode || s.duration) s.duration = secs;
+    const i = awBody.querySelector(`.set-time[data-set-id="${s.id}"]`);
+    if (i) { i.placeholder = fmtDuration(secs); if (s.duration) i.value = fmtDuration(secs); }
+  }
+  const v = document.getElementById('workval-' + ei);
+  if (v) v.textContent = fmtTime(secs);
+  syncIntervalButtons();
+  saveSoon();
 }
 
 async function startEmptyWorkout(prefill = null, backfill = null) {
@@ -669,6 +730,13 @@ async function startEmptyWorkout(prefill = null, backfill = null) {
     const logType = resolveLogType({ name: e.name, category: e.category,
       logType: e.logType || prev?.logType || def?.logType || exLogType(e.name, e.category) });
     const coachRange = coach && logType !== 'duration' && logType !== 'cardio' ? rangeFromSets(e.sets) : null;
+    const mode = cardioModeOf({ ...e, logType });
+    if (mode) return {
+      id: uid(), name: e.name, category: e.category, logType, notes: '', repRange: null,
+      ...(e.setup ? { setup: e.setup } : {}),
+      ...(e.supersetId ? { supersetId: e.supersetId } : {}),
+      ...cardioFields(past, e.name, mode, { ...e, restTime: e.restTime ?? prev?.restTime }),
+    };
     return {
       id: uid(), name: e.name, category: e.category, logType,
       restTime: e.restTime ?? prev?.restTime ?? 60,
@@ -714,7 +782,8 @@ function startNewRoutine(prefill = null, target = null) {
     startTime: new Date().toISOString(),
     exercises: (prefill?.exercises || []).map(e => ({
       ...e, id: uid(),
-      sets: (e.sets || [{}]).map(s => ({ ...s, id: uid(), done: false, touched: { weight:false, reps:false } })),
+      ...(cardioModeOf(e) ? { cardioMode: cardioModeOf(e) } : {}),
+      sets: (e.sets || [{}]).map(s => ({ ...s, ...(cardioModeOf(e) ? { duration: cardioSecs(s), reps: 0 } : {}), id: uid(), done: false, touched: { weight:false, reps:false } })),
     })),
     pbs: [],
   };
@@ -1038,7 +1107,7 @@ function setInputCell(col, set, ex, ei, prev) {
   if (col === 'distance')
     return `<td><input class="set-input" type="number" min="0" step="0.01" value="${set.distance || ''}" placeholder="${prev?.distance ?? 0}" inputmode="decimal" ${common} data-field="distance"></td>`;
   if (col === 'time') {
-    const ph = prev?.duration ? fmtDuration(prev.duration) : '00:00';
+    const ph = fmtDuration(set.tD || prev?.duration) || '00:00';
     return `<td><input class="set-input set-time" type="text" value="${set.duration ? fmtDuration(set.duration) : ''}" placeholder="${ph}" inputmode="numeric" ${common} data-field="time"></td>`;
   }
   return '<td></td>';
@@ -1157,6 +1226,21 @@ function setupHTML(ex, ei) {
   return ex.setup ? `<div class="ex-setup">${esc(ex.setup)}</div>` : '';
 }
 
+// Cardio: intervals or steady.
+function cardioTypeHTML(mode, ei) {
+  return `<div class="cardio-type" role="group" aria-label="Cardio type">${Object.entries(CARDIO_MODES).map(([k, label]) =>
+    `<button data-ei="${ei}" data-mode="${k}" aria-pressed="${k === mode}">${label}</button>`).join('')}</div>`;
+}
+function workControlHTML(ex, ei) {
+  return `<div class="ex-rest-control">
+      <span class="ex-rest-icon">${icon('flame', { size: 15 })}</span>
+      <span class="ex-rest-label">Hard</span>
+      <button class="ex-work-step" data-ei="${ei}" data-delta="-15" aria-label="Hard time down 15 seconds">−</button>
+      <span class="ex-work-value" id="workval-${ei}">${fmtTime(workSecs(ex))}</span>
+      <button class="ex-work-step" data-ei="${ei}" data-delta="15" aria-label="Hard time up 15 seconds">+</button>
+    </div>`;
+}
+
 function buildExerciseBlock(ex, ei) {
   const block = document.createElement('div');
   block.className = 'ex-block';
@@ -1176,7 +1260,8 @@ function buildExerciseBlock(ex, ei) {
   const color = CATEGORY_COLORS[ex.category] || '#8e8e9a';
   const lt = resolveLogType(ex);
   const cfg = LOGTYPES[lt];
-  const headCols = cfg.head.map(h => `<th>${h}</th>`).join('');
+  const mode = cardioModeOf(ex);
+  const headCols = cfg.head.map(h => `<th>${mode === 'intervals' && h === 'Time' ? 'Hard' : h}</th>`).join('');
   const colspan = cfg.cols.length + 2;
   const range = resolveRepRange({ name: ex.name, category: ex.category, logType: lt, repRange: ex.repRange });
   const fam = exFamily(ex.name);
@@ -1195,25 +1280,28 @@ function buildExerciseBlock(ex, ei) {
     </div>
     ${fam.variation || isParent(fam.parent) ? `<button class="ex-variation" data-ei="${ei}" aria-label="Change variation">${esc(fam.variation || 'Standard')} ${icon('chevron-down', { size: 13 })}</button>` : ''}
     <div class="ex-rep-range" data-ex-name="${esc(ex.name)}"${ex.repSource === 'coach' ? ' data-coach="1"' : ''}>${repRangeHTML(range, ex.repSource === 'coach')}</div>
+    ${mode ? cardioTypeHTML(mode, ei) : ''}
     ${setupHTML(ex, ei)}
-    <div class="ex-rest-control">
+    ${mode === 'intervals' ? workControlHTML(ex, ei) : ''}
+    ${mode === 'steady' ? '' : `<div class="ex-rest-control">
       <span class="ex-rest-icon">${icon('timer', { size: 15 })}</span>
-      <span class="ex-rest-label">Rest timer</span>
+      <span class="ex-rest-label">${mode ? 'Easy' : 'Rest timer'}</span>
       <button class="ex-rest-step" data-ei="${ei}" data-delta="-15">−</button>
       <button class="ex-rest-value" data-ei="${ei}" id="restval-${ei}">${fmtRest(ex.restTime ?? 60)}</button>
       <button class="ex-rest-step" data-ei="${ei}" data-delta="15">+</button>
       ${lt === 'weighted' ? `<button class="ex-plate-btn" data-ei="${ei}" aria-label="Plate calculator" data-tip="Plate calculator" title="Plate calculator">${icon('dumbbell', { size: 15 })}</button>` : ''}
-    </div>
+    </div>`}
     ${ex.carriedNote ? `<div class="ex-prev-note" data-ei="${ei}">${icon('notebook-pen', { size: 12 })} <span>Last time: ${esc(ex.carriedNote)}</span><button class="ex-prev-note-x" data-ei="${ei}" aria-label="Dismiss note">${icon('x', { size: 13 })}</button></div>` : ''}
     <input class="ex-notes-input" placeholder="Notes…" value="${esc(ex.notes||'')}" data-ei="${ei}" data-field="notes"${ex.notes ? '' : ' hidden'}>
     ${ex.coachNote ? coachNoteBubbleHTML(ex.coachNote) : ''}
+    ${mode === 'intervals' && !routineMode && !inSS ? `<button class="ivl-start" data-ei="${ei}"></button>` : ''}
     <table class="sets-table">
       <thead><tr><th>#</th>${headCols}<th></th></tr></thead>
       <tbody class="sets-body" data-ei="${ei}"></tbody>
     </table>
     <table class="sets-table"><tbody>
       <tr class="add-set-row"><td colspan="${colspan}">
-        <button class="add-set-mini" data-ei="${ei}">${icon('plus', { size: 14 })} Add Set</button>
+        <button class="add-set-mini" data-ei="${ei}">${icon('plus', { size: 14 })} Add ${mode === 'intervals' ? 'Round' : 'Set'}</button>
       </td></tr>
     </tbody></table>
   `;
@@ -1240,6 +1328,7 @@ function renderActiveSession() {
   motionNewExIds.clear();
   refreshAllPBs();   // re-apply trophies to any already-completed sets
   refreshIcons();    // paint <i data-lucide> placeholders in the fresh blocks
+  syncIntervalButtons();
   if (focusView) updateFocusBar();   // rebuilt DOM → refresh the targeted-view rail
 }
 
@@ -1357,7 +1446,7 @@ awBody.addEventListener('input', e => {
     else if (field === 'reps2')    set.reps2 = parseInt(t.value) || 0;      // warm-up→work / drop-set secondary reps
     else if (field === 'weight2')  set.weight2 = parseFloat(t.value) || 0;  // secondary load
     else if (field === 'distance') set.distance = parseFloat(t.value) || 0;
-    else if (field === 'time')     { const m = maskTime(t.value); t.value = m.text; set.duration = m.secs; }
+    else if (field === 'time')     { const m = maskTime(t.value); t.value = m.text; set.duration = m.secs; syncIntervalButtons(); }
     else                           set[field] = parseFloat(t.value) || 0;   // weight
     (set.touched ||= {})[field] = true;
     if (field === 'weight') { t.closest('td')?.querySelector('.set-nudge')?.remove(); queueSanityCheck(ex, set, t.closest('.set-row')); }
@@ -1454,15 +1543,24 @@ awBody.addEventListener('click', e => {
       tW: last?.weight || last?.tW || null,
       tR: last?.reps   || last?.tR || null,
       pR: last?.pR || null,
+      ...(last?.duration || last?.tD ? { tD: last.duration || last.tD } : {}),
     };
+    if (routineMode && cardioModeOf(ex) === 'intervals') set.duration = set.tD || 0;
     ex.sets.push(set);
     const tbody = awBody.querySelector(`.sets-body[data-ei="${ei}"]`);
     const newRow = buildSetRow(ex, ei, set);
     tbody.appendChild(newRow);
     flash(newRow, 'm-new');
+    syncIntervalButtons();
     saveSoon();
     return;
   }
+  const typeBtn = e.target.closest('.cardio-type button');
+  if (typeBtn) { setCardioMode(parseInt(typeBtn.dataset.ei), typeBtn.dataset.mode); return; }
+  const workStep = e.target.closest('.ex-work-step');
+  if (workStep) { stepWork(parseInt(workStep.dataset.ei), parseInt(workStep.dataset.delta)); return; }
+  const ivlBtn = e.target.closest('.ivl-start');
+  if (ivlBtn) { toggleIntervals(parseInt(ivlBtn.dataset.ei)); return; }
   const varBtn = e.target.closest('.ex-variation');
   if (varBtn) { chooseVariation(parseInt(varBtn.dataset.ei)); return; }
   const step = e.target.closest('.ex-rest-step');
@@ -1471,6 +1569,7 @@ awBody.addEventListener('click', e => {
     const ex = activeSession.exercises[ei];
     ex.restTime = Math.max(0, (ex.restTime ?? 60) + parseInt(step.dataset.delta));
     document.getElementById('restval-' + ei).textContent = fmtRest(ex.restTime);
+    syncIntervalButtons();
     saveSoon();
     return;
   }
@@ -1572,7 +1671,7 @@ function maybeSetNudge(ei, ex, set, next, nextRow, lt) {
   cell.appendChild(chip);
 }
 
-function toggleSetDone(ei, setId, rowEl) {
+function toggleSetDone(ei, setId, rowEl, at = Date.now()) {
   const { ex, set, si } = findSet(ei, setId);
   if (!set) return;
   set.done = !set.done;
@@ -1596,8 +1695,8 @@ function toggleSetDone(ei, setId, rowEl) {
       if (isDualSet(set, lt)) { commit('weight2', set.tW2); commit('reps2', set.tR2); }
     }
     else if (lt === 'bodyweight') commit('reps', set.tR ?? prev?.reps);
-    else if (lt === 'duration')   commit('time', prev?.duration);
-    else if (lt === 'cardio')   { commit('distance', prev?.distance); commit('time', prev?.duration); }
+    else if (lt === 'duration')   commit('time', set.tD || prev?.duration);
+    else if (lt === 'cardio')   { commit('distance', prev?.distance); commit('time', set.tD || prev?.duration); }
 
     // Auto-fill the next set. Deliberately do NOT focus the next input: ticking a
     // set's checkbox is a finger tap, and stealing focus popped the keyboard back
@@ -1623,7 +1722,10 @@ function toggleSetDone(ei, setId, rowEl) {
     if (!routineMode && supersetRoundDone(ei)) {
       const group = supersetGroup(ei);
       const last = group[group.length - 1];
-      startRest(last.restTime ?? 60, group.length > 1 ? 'Superset' : ex.name);
+      const mode = group.length === 1 ? cardioModeOf(ex) : null;
+      if (mode === 'intervals' && ivl?.exId === ex.id) startEasy(ex, set, at);
+      else if (mode === 'intervals') startRest(ex.restTime ?? 60, ex.name, { label: 'Easy' });
+      else if (mode !== 'steady') startRest(last.restTime ?? 60, group.length > 1 ? 'Superset' : ex.name);
     }
   }
 
@@ -1639,6 +1741,7 @@ function toggleSetDone(ei, setId, rowEl) {
     const isPb = set.done && res.pbBySet.has(set.id);
     if (isPb) showPbToast(res.pbBySet.get(set.id));
   }
+  syncIntervalButtons();
   saveSoon();
   if (focusView) updateFocusBar();   // keep the targeted-view rail's done state live
   if (set.done) maybeAutoCoachNote(ei);
@@ -1784,6 +1887,7 @@ function deleteSet(ei, setId) {
   const tbody = awBody.querySelector(`.sets-body[data-ei="${ei}"]`);
   tbody.querySelector(`.set-row[data-set-id="${setId}"]`)?.remove();
   renumberSetRows(tbody);
+  syncIntervalButtons();
   saveSoon();
 }
 
@@ -2353,7 +2457,7 @@ async function replaceExercise(ei, newName, newCat) {
   const def = allEx.find(x => x.name === newName);
   const logType = prev?.logType || def?.logType || exLogType(newName, newCat);
 
-  const { repSource, setup, ...keep } = old;   // a coach rep target and setup line belonged to the old exercise
+  const { repSource, setup, cardioMode: oldMode, cardioPlans, ...keep } = old;   // a coach rep target and setup line belonged to the old exercise
   activeSession.exercises[ei] = {
     ...keep,
     name: newName, category: newCat, logType,
@@ -2373,6 +2477,17 @@ async function replaceExercise(ei, newName, newCat) {
       };
     }),
   };
+  // Cardio for cardio keeps today's type and plan; anything else gets its own.
+  const next = activeSession.exercises[ei];
+  if (cardioModeOf(next)) {
+    const was = cardioModeOf(old);
+    const mode = was || cardioMode({ name: newName, cardioMode: prev && cardioMode(prev) });
+    const done = old.sets.filter(s => s.done);
+    const f = cardioFields(past, newName, mode, was ? old : null);
+    if (routineMode) f.sets = f.sets.map(s => ({ ...s, duration: s.tD || 0 }));
+    Object.assign(next, f, { sets: [...done, ...f.sets.slice(done.length)] });
+  }
+  if (ivl?.exId === old.id) skipRest();
   renderActiveSession();
   saveSoon();
 }
@@ -2910,11 +3025,11 @@ async function saveWorkout(opts) {
     // Strip transient/derived fields. `carriedNote` (last session's note, shown
     // once) is intentionally dropped so a note surfaces for exactly one session
     // and never propagates further — only a note you type this session persists.
-    exercises: activeSession.exercises.map(({ prevPerf, prevSets, carriedNote, ...e }) => ({
+    exercises: activeSession.exercises.map(({ prevPerf, prevSets, carriedNote, cardioPlans, ...e }) => ({
       ...e,
       // Live-editor fields go; the targets shown for each set are kept as
       // targetWeight/targetReps so a planned-vs-done comparison survives.
-      sets: e.sets.map(({ touched, tW, tR, tW2, tR2, ...s }) => ({ ...s, ...(tW ? { targetWeight: tW } : {}), ...(tR ? { targetReps: tR } : {}) })),
+      sets: e.sets.map(({ touched, tW, tR, tD, tW2, tR2, ...s }) => ({ ...s, ...(tW ? { targetWeight: tW } : {}), ...(tR ? { targetReps: tR } : {}), ...(tD ? { targetDuration: tD } : {}) })),
     })),
   };
   await ensureExercisesInRepo(session.exercises);   // catalogue anything new
@@ -3028,23 +3143,91 @@ function playChime() {
 }
 
 // ── Rest timer (timestamp-based; survives backgrounding & reload) ────────────
-function startRest(secs = 60, exName = '') {
+// An interval session runs on the rest bar: hard → easy → next round, ticking each
+// round as its hard part ends. ivl = { exId, setId, phase, label } while running.
+// Each phase starts exactly where the last one ended, so time spent with the app
+// in the background is caught up on return.
+let ivl = null;
+let restLabel = 'Rest';
+
+function toggleIntervals(ei) {
+  const ex = activeSession?.exercises[ei];
+  if (!ex) return;
+  if (ivl?.exId === ex.id) { skipRest(); return; }
+  unlockAudio();
+  startHard(ex, Date.now());
+}
+function startHard(ex, at) {
+  const set = ex.sets.find(s => !s.done);
+  if (!set) return false;
+  const label = `Hard ${ex.sets.indexOf(set) + 1}/${ex.sets.length}`;
+  startRest(set.duration || set.tD || DEFAULT_WORK, ex.name, { at, label, run: { exId: ex.id, setId: set.id, phase: 'hard', label } });
+  return true;
+}
+function startEasy(ex, set, at) {
+  const label = `Easy ${ex.sets.indexOf(set) + 1}/${ex.sets.length}`;
+  if ((ex.restTime ?? 60) > 0) startRest(ex.restTime ?? 60, ex.name, { at, label, run: { exId: ex.id, setId: set.id, phase: 'easy', label } });
+  else if (!startHard(ex, at)) skipRest();
+}
+// End the current phase at `at` and start the next. False when nothing is left.
+function advanceIntervals(at) {
+  const ei = (activeSession?.exercises || []).findIndex(x => x.id === ivl?.exId);
+  const ex = activeSession?.exercises[ei];
+  if (!ex) return false;
+  const set = ex.sets.find(s => s.id === ivl.setId);
+  if (ivl.phase === 'hard' && set && !set.done) {
+    const row = awBody.querySelector(`.set-row[data-set-id="${set.id}"]`);
+    if (!row) return false;
+    if (!set.touched?.time) {   // log what was done: skipping early or adding 15 s counts
+      set.duration = Math.max(1, Math.round(restTotalSecs - Math.max(0, restEndsAt - at) / 1000));
+      const i = row.querySelector('[data-field="time"]'); if (i) i.value = fmtDuration(set.duration);
+    }
+    toggleSetDone(ei, set.id, row, at);   // starts the easy part
+    saveActiveSession();   // now, not in a second: the rest bar's state is already stored and the two must agree
+    return !(ivl?.phase === 'hard' && ivl.setId === set.id);   // supersetted mid-run: its own rest rules apply
+  }
+  return startHard(ex, at);
+}
+function syncIntervalButtons() {
+  awBody.querySelectorAll('.ivl-start').forEach(b => {
+    const ex = activeSession?.exercises[b.dataset.ei];
+    if (!ex) return;
+    const left = ex.sets.filter(s => !s.done), on = ivl?.exId === ex.id;
+    const secs = left.reduce((a, s) => a + (s.duration || s.tD || DEFAULT_WORK) + (ex.restTime ?? 60), 0);
+    b.hidden = !left.length && !on;
+    b.classList.toggle('on', on);
+    b.innerHTML = on ? `${icon('x', { size: 15 })} Stop timer` : `${icon('timer', { size: 15 })} Start ${left.length} round${left.length === 1 ? '' : 's'} · ${fmtTime(secs)}`;
+  });
+}
+
+function startRest(secs = 60, exName = '', { at = Date.now(), label = 'Rest', run = null } = {}) {
   if (secs <= 0) { skipRest(); return; }
+  ivl = run;
+  restLabel = label;
   clearInterval(restTimer);
-  restEndsAt = Date.now() + secs * 1000;
+  restEndsAt = at + secs * 1000;
   restTotalSecs = secs;
   restFiredChime = false;
   restExNameForNotif = exName;
   maybeAskNotifyPermission();   // one-time, on this user gesture (checking a set)
-  db.set(STORE, 'active-rest', { endsAt: restEndsAt, totalSecs: secs, exName });
+  saveRest();
   const bar = document.getElementById('restBar');
   bar.classList.add('visible');
   bar.classList.remove('flash', 'done-state');
-  document.getElementById('restBarName').textContent = exName ? `Rest — ${exName}` : 'Rest';
+  showRestName();
+  syncIntervalButtons();
+  restTimer = setInterval(tickRest, 250);   // before the tick: a phase already over starts the next one's timer
   tickRest();
-  restTimer = setInterval(tickRest, 250);
+}
+function saveRest() {
+  db.set(STORE, 'active-rest', { endsAt: restEndsAt, totalSecs: restTotalSecs, exName: restExNameForNotif, label: restLabel, ivl });
+}
+function showRestName() {
+  document.getElementById('restBarName').textContent = restExNameForNotif ? `${restLabel} — ${restExNameForNotif}` : restLabel;
+  document.getElementById('restBar').classList.toggle('hard', ivl?.phase === 'hard');
 }
 
+const restDoneText = () => restLabel === 'Easy' ? 'Easy done — next round!' : 'Rest done — next set!';
 function tickRest() {
   if (!restEndsAt) return;
   const remaining = Math.ceil((restEndsAt - Date.now()) / 1000);
@@ -3056,12 +3239,24 @@ function finishRest() {
   if (restFiredChime) return;
   restFiredChime = true;
   clearInterval(restTimer);
+  const wasIvl = ivl, endedAt = restEndsAt;
+  if (ivl && advanceIntervals(endedAt)) {
+    if (Date.now() - endedAt < 3000) {   // stay quiet for phases that passed in the background
+      playChime();
+      try { navigator.vibrate?.([300,120,300]); } catch(_) {}
+      notifyRestDone();
+    }
+    return;
+  }
+  ivl = null;
   updateRestDisplay(0);
   const bar = document.getElementById('restBar');
   if (bar) {
+    bar.classList.remove('hard');
     bar.classList.add('flash', 'done-state');            // pulses until dismissed
-    document.getElementById('restBarName').innerHTML = `${icon('circle-check', { size: 15 })} Rest done — next set!`;
+    document.getElementById('restBarName').innerHTML = `${icon('circle-check', { size: 15 })} ${wasIvl ? 'Intervals done' : restDoneText()}`;
   }
+  syncIntervalButtons();
   playChime();
   try { navigator.vibrate?.([300,120,300,120,300]); } catch(_) {}
   notifyRestDone();
@@ -3086,8 +3281,8 @@ function notifyRestDone() {
   try {
     if (document.visibilityState !== 'hidden') return;   // foreground → the chime already fired
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    const n = new Notification('Rest done — next set', {
-      body: restExNameForNotif ? `${restExNameForNotif} · time to lift` : 'Time for your next set',
+    const n = new Notification(ivl ? ivl.label : 'Rest done — next set', {
+      body: ivl ? restExNameForNotif : restExNameForNotif ? `${restExNameForNotif} · time to lift` : 'Time for your next set',
       tag: 'arc-rest', renotify: true, silent: true,   // silent → never interrupts music
       vibrate: [300, 120, 300],
     });
@@ -3110,8 +3305,10 @@ function updateRestDisplay(remaining) {
 function skipRest() {
   clearInterval(restTimer);
   restEndsAt = null;
+  ivl = null;
+  syncIntervalButtons();
   const bar = document.getElementById('restBar');
-  bar?.classList.remove('visible', 'flash', 'done-state');
+  bar?.classList.remove('visible', 'flash', 'done-state', 'hard');
   db.set(STORE, 'active-rest', null);
 }
 
@@ -3120,12 +3317,12 @@ function bumpRest(delta) {
   restEndsAt = Math.max(Date.now() + 1000, restEndsAt + delta * 1000);
   restTotalSecs = Math.max(restTotalSecs + delta, 1);
   restFiredChime = false;
-  db.set(STORE, 'active-rest', { endsAt: restEndsAt, totalSecs: restTotalSecs, exName: restExNameForNotif });
+  saveRest();
   // +15 on a finished rest restarts the countdown — drop the done styling with it.
   const bar = document.getElementById('restBar');
   if (bar?.classList.contains('done-state')) {
     bar.classList.remove('flash', 'done-state');
-    document.getElementById('restBarName').textContent = restExNameForNotif ? `Rest — ${restExNameForNotif}` : 'Rest';
+    showRestName();
     clearInterval(restTimer);
     restTimer = setInterval(tickRest, 250);
   }
@@ -3135,21 +3332,24 @@ function bumpRest(delta) {
 function resumeRestFromDb(saved) {
   if (!saved?.endsAt) return;
   restTotalSecs = saved.totalSecs || 60;
-  if (saved.endsAt > Date.now()) {
+  restExNameForNotif = saved.exName || '';
+  restLabel = saved.label || 'Rest';
+  ivl = saved.ivl || null;
+  if (saved.endsAt > Date.now() || ivl) {
     restEndsAt = saved.endsAt;
     restFiredChime = false;
     const bar = document.getElementById('restBar');
     bar.classList.add('visible');
-    document.getElementById('restBarName').textContent = saved.exName ? `Rest — ${saved.exName}` : 'Rest';
+    showRestName();
+    syncIntervalButtons();
     clearInterval(restTimer);
-    tickRest();
     restTimer = setInterval(tickRest, 250);
+    tickRest();
   } else {
     // Ended while the app was closed (iOS often kills a backgrounded PWA). Show
     // the done state like a live timer would — it stays until Skip or the next
     // set — but only chime if it ended moments ago.
     restEndsAt = saved.endsAt;
-    restExNameForNotif = saved.exName || '';
     document.getElementById('restBar').classList.add('visible');
     if (Date.now() - saved.endsAt < 60_000) finishRest();
     else {
@@ -3157,7 +3357,7 @@ function resumeRestFromDb(saved) {
       clearInterval(restTimer);
       updateRestDisplay(0);
       document.getElementById('restBar').classList.add('done-state');
-      document.getElementById('restBarName').innerHTML = `${icon('circle-check', { size: 15 })} Rest done — next set!`;
+      document.getElementById('restBarName').innerHTML = `${icon('circle-check', { size: 15 })} ${restDoneText()}`;
     }
   }
 }
@@ -3201,7 +3401,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // expose to HTML
-window.skipRest = skipRest;
+// Skip during intervals moves on to the next part; anywhere else it ends the rest.
+window.skipRest = () => { if (!(ivl && restEndsAt && advanceIntervals(Date.now()))) skipRest(); };
 window.bumpRest = bumpRest;
 window.handleSummaryBgClick = handleSummaryBgClick;
 window.openActiveWorkout = openActiveWorkout;
@@ -3424,6 +3625,11 @@ async function addExerciseToSession(name, category) {
     prevSets,
     sets: [freshSet(null, prevSets, 0)],
   });
+  const added = activeSession.exercises.at(-1);
+  if (cardioModeOf(added)) {
+    Object.assign(added, cardioFields(past, name, cardioMode({ name, cardioMode: prev && cardioMode(prev) })));
+    if (routineMode) added.sets.forEach(s => { s.duration = s.tD || 0; });
+  }
   ensureExercisesInRepo([{ name, category, logType }]);  // catalogue it for reuse
 }
 
@@ -3485,7 +3691,8 @@ function baseOf(name) {
 // STRICT on equipment. Tiers: exact name → same movement + same equipment →
 // same movement where one side left equipment unspecified. Two DIFFERENT explicit
 // equipments (cable vs dumbbell) never match, so their weights never cross over.
-function prevPerfFrom(sessions, exerciseName) {
+// With a cardio `mode`, only sessions of that type count.
+function prevPerfFrom(sessions, exerciseName, mode = null) {
   const tBase = baseOf(exerciseName), tEq = equipOf(exerciseName);
   const canon = canonicalName(exerciseName), listed = familyOf(exerciseName).listed;
   let sameEquip = null, oneUnspecified = null;
@@ -3493,6 +3700,7 @@ function prevPerfFrom(sessions, exerciseName) {
     if (s.id === activeSession?.id) continue;
     for (const e of (s.exercises || [])) {
       if (!e.sets?.length) continue;
+      if (mode && cardioMode(e) !== mode) continue;
       if (canonicalName(e.name) === canon) return e;         // tier 1: same variation
       if (listed && familyOf(e.name).listed) continue;       // two known variations never share loads
       if (baseOf(e.name) !== tBase) continue;
@@ -3789,11 +3997,12 @@ function workoutExercises(exercises, { keepAll = true } = {}) {
   return (exercises || []).map(e => ({
     name: e.name, category: e.category, restTime: e.restTime ?? 60, logType: resolveLogType(e),
     ...(e.setup ? { setup: e.setup } : {}),
+    ...(cardioModeOf(e) ? { cardioMode: cardioModeOf(e) } : {}),
     ...(e.supersetId ? { supersetId: e.supersetId } : {}),
     ...(e.repRange && e.repSource !== 'coach' ? { repRange: e.repRange } : {}),
     sets: (e.sets || [])
       .filter(s => keepAll || s.done || s.weight || s.reps || s.duration || s.distance)
-      .map(s => ({ weight: s.weight || s.tW || 0, reps: s.reps || s.tR || 0, distance: s.distance || 0, duration: s.duration || 0, type: s.type || 'normal',
+      .map(s => ({ weight: s.weight || s.tW || 0, reps: s.reps || s.tR || 0, distance: s.distance || 0, duration: s.duration || s.tD || 0, type: s.type || 'normal',
         // Warm-up / drop-set rows carry a second load (Work / Drop line).
         ...(s.type === 'warmup' || s.type === 'dropset'
           ? { weight2: s.weight2 || s.tW2 || 0, reps2: s.reps2 || s.tR2 || 0 } : {}) })),
