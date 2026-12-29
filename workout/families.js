@@ -3,7 +3,8 @@
 // A variation (attachment, equipment, body position, one or two arms) keeps its
 // own weights and personal bests, because those loads can't be compared. The
 // parent only groups them. Small changes, like hand width, belong in the
-// exercise's `setup` line instead.
+// exercise's `setup` line instead. Bodyweight and added weight are ONE variation:
+// the kg column already says how much was added.
 //
 // Each row is [variation, identity name, ...other logged names for the SAME
 // variation]. Extra names fold onto the identity at read time through
@@ -12,7 +13,7 @@
 // Names not listed here fall back to "Parent (Variation)".
 export const FAMILIES = [
   ['Tricep Pushdown', [
-    ['Straight bar', 'Tricep Pushdown (Cable)', 'Triceps Pushdown', 'Triceps Pressdown'],
+    ['Straight bar', 'Tricep Pushdown (Cable)', 'Triceps Pushdown', 'Triceps Pressdown', 'Triceps Extension (Cable)'],
     ['Rope', 'Tricep Pushdown (Rope)', 'Triceps Rope Pushdown'],
     ['Reverse grip', 'Reverse Grip Tricep Pushdown'],
     ['Single arm', 'Single Arm Triceps Pushdown (Cable)'],
@@ -43,7 +44,7 @@ export const FAMILIES = [
     ['Smith machine', 'Skullcrusher (Smith machine)'],
   ]],
   ['Tricep Kickback', [
-    ['Cable', 'Triceps Kickback (Cable)'],
+    ['Cable', 'Tricep Kickback (Cable)', 'Triceps Kickback (Cable)'],
   ]],
   ['Tricep Machine', [
     ['Extension', 'Triceps Extension (Machine)'],
@@ -121,12 +122,12 @@ export const FAMILIES = [
     ['Cross-body dumbbell raise', 'Dumbell Cross-body Raise (Chest)'],
   ]],
   ['Push Up', [
-    ['Bodyweight', 'Push Up'],
+    ['Body or added weight', 'Push Up', 'Push Up (Weighted)'],
   ]],
   ['Lat Pulldown', [
     ['Wide grip', 'Lat Pulldown', 'Lat Pulldown (Cable)', 'Lat Pulldown (Wide Grip)'],
     ['Close grip, palms up', 'Close Grip Palms Up Pulldown', 'Close grip palms up pulldown (cable)'],
-    ['Close grip', 'Lat Pulldown - Close Grip (Cable)'],
+    ['Close grip', 'Lat Pulldown (Close Grip)', 'Lat Pulldown - Close Grip (Cable)'],
     ['Single arm', 'Single Arm Lat Pulldown'],
     ['Cross body', 'Cross Body Lat Pulldown'],
     ['Reverse grip', 'Reverse Grip Lat Pulldown (Cable)'],
@@ -135,10 +136,11 @@ export const FAMILIES = [
     ['Kneeling', 'kneeling pulldown cable'],
   ]],
   ['Straight Arm Pulldown', [
-    ['Cable', 'Straight Arm Lat Pulldown (Cable)', 'Let Prayers (Cable)'],
+    ['Cable', 'Straight Arm Pulldown', 'Straight Arm Lat Pulldown (Cable)', 'Let Prayers (Cable)'],
   ]],
   ['Pull Up', [
-    ['Body or added weight', 'Pull Up'],
+    ['Body or added weight', 'Pull Up', 'Pull Up (Weighted)'],
+    ['Assisted machine', 'Assisted Pull Up (Machine)'],
   ]],
   ['Pullover', [
     ['Dumbbell', 'Dumbbell pullover', 'Pullover (Dumbbell)'],
@@ -146,12 +148,12 @@ export const FAMILIES = [
   ['Bent Over Row', [
     ['Barbell', 'Bent Over Row (Barbell)'],
     ['Smith machine', 'bent over row Smith Machine'],
-    ['Dumbbell', 'Dumbbell Row'],
+    ['Dumbbell', 'Bent Over Row (Dumbbell)', 'Dumbbell Row'],
     ['T-bar', 'T Bar Row'],
     ['Landmine', 'Landmine Row'],
   ]],
   ['Chest Supported Row', [
-    ['Dumbbell', 'Chest Supported Incline Row (Dumbbell)', 'Chest supported incline row (dumbell)'],
+    ['Dumbbell', 'Chest Supported Row (Dumbbell)', 'Chest Supported Incline Row (Dumbbell)', 'Chest supported incline row (dumbell)'],
     ['Machine', 'Chest Supported Row (Machine)'],
   ]],
   ['Seated Cable Row', [
@@ -178,7 +180,7 @@ export const FAMILIES = [
     ['Plates', 'Shrug (Plates)'],
   ]],
   ['Back Extension', [
-    ['Weighted', 'Back Extension (Weighted Hyperextension)'],
+    ['Body or added weight', 'Back Extension (Weighted Hyperextension)'],
   ]],
   ['Deadlift', [
     ['Trap bar', 'Deadlift (Trap bar)'],
@@ -222,7 +224,7 @@ export const FAMILIES = [
   ]],
   ['Hack Squat', [
     ['Linear', 'Linear Hack Press'],
-    ['Machine', 'Hack Squat (Machine)'],
+    ['Machine', 'Hack Squat', 'Hack Squat (Machine)'],
   ]],
   ['Leg Press', [
     ['45° machine', 'Leg Press', 'Leg Press (Machine)'],
@@ -231,12 +233,12 @@ export const FAMILIES = [
     ['Seated', 'Seated Leg Press (Machine)'],
     ['Horizontal, plates', 'Leg Press Horizontal (Plates)'],
     ['Linear', 'Linear Leg Press', 'Linear Leg Press (LifeFitness)'],
-    ['Single leg', 'Single Leg Press (Machine)'],
+    ['Single leg', 'Leg Press (Single Leg)', 'Single Leg Press (Machine)'],
     ['Sissy squat style', 'Seated leg press (sissy squat variation)'],
   ]],
   ['Leg Extension', [
     ['Both legs', 'Leg Extension', 'Leg Extension (Machine)'],
-    ['Single leg', 'Single Leg Extensions'],
+    ['Single leg', 'Leg Extension (Single Leg)', 'Single Leg Extensions'],
   ]],
   ['Split Squat', [
     ['Bulgarian', 'Bulgarian Split Squat'],
@@ -292,8 +294,7 @@ export const FAMILIES = [
     ['Machine', 'Crunch (Machine)'],
     ['Bench', 'Ab Crunch (Bench)'],
     ['Decline, weighted', 'Decline Crunch (Weighted)'],
-    ['Bodyweight', 'Crunch'],
-    ['Weighted', 'Crunch (Weighted)'],
+    ['Body or added weight', 'Crunch', 'Crunch (Weighted)'],
     ['Elbow to knee', 'Elbow to Knee'],
     ['Parallel bars', 'Parallel Bar Ab Curls'],
   ]],
@@ -304,7 +305,7 @@ export const FAMILIES = [
     ['Bench', 'Leg Raises (Bench)'],
   ]],
   ['Sit Up', [
-    ['Weighted', 'Sit Up (Weighted)'],
+    ['Body or added weight', 'Sit Up', 'Sit Up (Weighted)'],
     ['GHD', 'GHD Sit ups'],
   ]],
   ['Plank', [

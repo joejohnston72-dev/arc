@@ -3,6 +3,7 @@ import db, { initialSync }              from '../shared/db.js';
 import { EXERCISES, CATEGORIES, CATEGORY_COLORS, muscleContributions } from './exercises.js';
 import { resolveCues } from './cues.js';
 import { familyOf, defaultAlias, groupByFamily, variationsOf, isParent } from './families.js';
+import { setupFor } from './setups.js';
 import { ROUTINE_LIBRARY } from './routineLibrary.js';
 import { MY_ROUTINES } from './myRoutines.js';
 import { nextWorkout, buildSplitsFromTemplates, copyExercises, sessionTs, pruneWeekPlan,
@@ -1219,11 +1220,14 @@ function lastTimeCardHTML(ex, lt) {
   </div>`;
 }
 
-// The exact variation to do (attachment, grip, stance), stored on the split
-// workout's exercise as `setup`. Read-only while training; typed in the editor.
+// The exact variation to do (attachment, grip, stance). A split workout's own
+// `setup` wins; otherwise the standard line for that exercise (setups.js), looked
+// up on render and never stored. Read-only while training; typed in the editor.
 function setupHTML(ex, ei) {
-  if (routineMode) return `<textarea class="ex-setup-input" rows="2" placeholder="Exact setup, e.g. rope, both arms" aria-label="Exact setup" data-ei="${ei}">${esc(ex.setup || '')}</textarea>`;
-  return ex.setup ? `<div class="ex-setup">${esc(ex.setup)}</div>` : '';
+  const std = setupFor(canonicalName(ex.name));
+  if (routineMode) return `<textarea class="ex-setup-input" rows="2" placeholder="${esc(std || 'Exact setup, e.g. rope, both arms')}" aria-label="Exact setup" data-ei="${ei}">${esc(ex.setup || '')}</textarea>`;
+  const line = ex.setup || std;
+  return line ? `<div class="ex-setup">${esc(line)}</div>` : '';
 }
 
 // Cardio: intervals or steady.
@@ -2056,6 +2060,8 @@ async function openExerciseDetail(name) {
   // Target reps + form cues
   const range = resolveRepRange(def);
   const targetHTML = range ? `<div style="margin-bottom:14px"><span class="ed-target">${icon('target', { size: 15 })} Target ${range.min}–${range.max} reps</span></div>` : '';
+  const std = setupFor(name);
+  const setupCard = std ? `<div class="ed-card"><div class="ed-card-title">Setup</div><div class="ed-setup">${esc(std)}</div></div>` : '';
   const cues = resolveCues(name) || [];
   const cuesHTML = cues.length
     ? `<div class="ed-card"><div class="ed-card-title">Form cues</div><ul class="ed-cues">${cues.map((c, i) => `<li class="ed-cue"><span class="ed-cue-n">${i + 1}</span><span>${esc(c)}</span></li>`).join('')}</ul></div>`
@@ -2074,7 +2080,7 @@ async function openExerciseDetail(name) {
         : `<div class="ed-id-sub">If the app is splitting this lift across different names — a variation or one of your customs — merge them so their history counts as one.</div>`)
     + `<button class="ed-id-merge" id="edMerge">${icon('plus-circle', { size: 15 })} Merge another exercise into this</button></div>`;
 
-  document.getElementById('exDetailBody').innerHTML = heroHTML + progCard + familyCard + note + targetHTML + idCard + cuesHTML + histHTML;
+  document.getElementById('exDetailBody').innerHTML = heroHTML + setupCard + progCard + familyCard + note + targetHTML + idCard + cuesHTML + histHTML;
 
   // Actions (context-aware) — match by canonical so a merged identity still resolves to the live exercise
   const ei = activeSession ? (activeSession.exercises || []).findIndex(e => canonicalName(e.name) === name) : -1;
@@ -2457,12 +2463,17 @@ async function replaceExercise(ei, newName, newCat) {
   const def = allEx.find(x => x.name === newName);
   const logType = prev?.logType || def?.logType || exLogType(newName, newCat);
 
-  const { repSource, setup, cardioMode: oldMode, cardioPlans, ...keep } = old;   // a coach rep target and setup line belonged to the old exercise
+  // A coach rep target and the plan's setup line belong to the old exercise. Keep
+  // the plan aside, so switching away and back restores its line and rep target.
+  const { repSource, setup, planned: before, cardioMode: oldMode, cardioPlans, ...keep } = old;
+  const planned = before || { name: old.name, setup, repRange: old.repRange };
+  const back = canonicalName(planned.name) === canonicalName(newName);
   activeSession.exercises[ei] = {
     ...keep,
     name: newName, category: newCat, logType,
     notes: '', carriedNote: prev?.notes || '',
-    repRange: def?.repRange || null,
+    repRange: (back && planned.repRange) || def?.repRange || null,
+    ...(back ? (planned.setup ? { setup: planned.setup } : {}) : { planned }),
     prevPerf: prev ? prev.sets.slice(0,3).map(s => `${fmtKg(s.weight)}×${s.reps}`).join(', ') : null,
     prevSets: prev?.sets || null,
     restTime: old.restTime ?? prev?.restTime ?? 60,
@@ -2500,9 +2511,59 @@ const exFamily = name => familyOf(canonicalName(name));
 async function familyMembers(parent) {
   const [all, sessions] = await Promise.all([getAllExercises(), loadSessions()]);
   const names = [...all.map(e => e.name), ...sessions.flatMap(s => (s.exercises || []).map(e => e.name))].map(canonicalName);
-  return { names: variationsOf(parent, names), stats: buildExerciseStatsMap(sessions) };
+  // Counted here, not from the stats map: that skips 0 kg sets, so pull-ups done
+  // at bodyweight would vanish from "last" and the workout count.
+  const stats = new Map();
+  for (const s of sessions) for (const e of s.exercises || []) {   // newest first
+    const c = canonicalName(e.name);
+    if (familyOf(c).parent.toLowerCase() !== parent.toLowerCase()) continue;
+    const done = workingSetsOf(e).filter(x => x.done && x.type !== 'warmup' && x.type !== 'dropset' && (x.reps || x.duration || x.distance));
+    if (!done.length) continue;
+    const m = stats.get(c);
+    if (m) { m.count++; continue; }
+    const top = done.reduce((a, b) => ((b.weight || 0) > (a.weight || 0) ? b : a));
+    stats.set(c, { last: setPrevText(top.weight ? resolveLogType(e) : (e.logType === 'duration' || e.logType === 'cardio') ? e.logType : 'bodyweight', top), count: 1 });
+  }
+  return { names: variationsOf(parent, names), stats };
 }
-const variationSub = st => st ? `Last ${fmtKg(st.lastWeight)} × ${st.lastReps} · ${st.count} workout${st.count === 1 ? '' : 's'}` : 'No weights logged yet';
+const variationSub = st => st ? `Last ${st.last} · ${st.count} workout${st.count === 1 ? '' : 's'}` : 'Not logged yet';
+
+// The variation menu: one list, logged variations first, tinted in the muscle's
+// colour. Resolves with a name, '__new', or null.
+function openVariationSheet(parent, names, stats, cur, color = '#4bafdc') {
+  return new Promise(resolve => {
+    const row = n => {
+      const st = stats.get(n), on = n === cur, line = setupFor(n);
+      return `<button class="var-row${on ? ' on' : ''}" data-name="${esc(n)}"${on ? ' aria-current="true"' : ''}>
+        <span class="var-dot">${on ? icon('check', { size: 14 }) : ''}</span>
+        <span class="var-main"><b>${esc(familyOf(n).variation || 'Standard')}</b>${line ? `<small>${esc(line)}</small>` : ''}</span>
+        ${st ? `<span class="var-stat"><b>${esc(st.last)}</b><small>${st.count} workout${st.count === 1 ? '' : 's'}</small></span>` : ''}
+      </button>`;
+    };
+    // Most used first; the current one leads even when it has never been logged.
+    const count = n => stats.get(n)?.count || 0;
+    const used = names.filter(n => n === cur || count(n)).sort((a, b) => (b === cur) - (a === cur) || count(b) - count(a));
+    const rest = names.filter(n => !used.includes(n));
+    const group = (label, note, list) => list.length
+      ? `<div class="var-head"><span>${label}</span><span>${note}</span></div><div class="var-list">${list.map(row).join('')}</div>` : '';
+    const back = document.createElement('div');
+    back.className = 'modal-backdrop open';
+    back.innerHTML = `<div class="modal var-sheet" role="dialog" aria-modal="true" aria-label="${esc(parent)} variations" style="--vc:${color}">
+      <div class="var-top"><div><p class="modal-title">${esc(parent)}</p><div class="var-note">Each variation keeps its own weights and bests.</div></div>
+        <button class="var-x" data-close aria-label="Close">${icon('x', { size: 18 })}</button></div>
+      <div class="var-scroll">${group('Your variations', used.some(count) ? 'Last top set' : '', used)}${group('Not logged yet', '', rest)}</div>
+      <button class="var-add" data-name="__new">${icon('plus', { size: 17 })} Add a variation</button>
+    </div>`;
+    document.body.appendChild(back);
+    syncScrollLock();
+    const close = v => { back.remove(); syncScrollLock(); resolve(v); };
+    back.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (e.target === back || btn?.hasAttribute('data-close')) return close(null);
+      if (btn?.dataset.name) close(btn.dataset.name);
+    });
+  });
+}
 
 // Switch a workout's exercise to another variation of the same parent.
 async function chooseVariation(ei) {
@@ -2510,10 +2571,7 @@ async function chooseVariation(ei) {
   if (!ex) return;
   const cur = canonicalName(ex.name), { parent } = familyOf(cur);
   const { names, stats } = await familyMembers(parent);
-  const pick = await openSheet(parent, [
-    ...names.map(n => ({ label: `${familyOf(n).variation || 'Standard'}${n === cur ? ' ✓' : ''}`, value: n, sub: variationSub(stats.get(n)) })),
-    { label: '+ Add a variation…', value: '__new' },
-  ], 'Each variation keeps its own weights and bests.');
+  const pick = await openVariationSheet(parent, names, stats, cur, CATEGORY_COLORS[ex.category]);
   if (!pick || pick === cur || activeSession?.exercises[ei] !== ex) return;
   let name = pick;
   if (pick === '__new') {
@@ -3025,7 +3083,7 @@ async function saveWorkout(opts) {
     // Strip transient/derived fields. `carriedNote` (last session's note, shown
     // once) is intentionally dropped so a note surfaces for exactly one session
     // and never propagates further — only a note you type this session persists.
-    exercises: activeSession.exercises.map(({ prevPerf, prevSets, carriedNote, cardioPlans, ...e }) => ({
+    exercises: activeSession.exercises.map(({ prevPerf, prevSets, carriedNote, planned, cardioPlans, ...e }) => ({
       ...e,
       // Live-editor fields go; the targets shown for each set are kept as
       // targetWeight/targetReps so a planned-vs-done comparison survives.

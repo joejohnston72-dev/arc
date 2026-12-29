@@ -173,6 +173,37 @@ body { padding-bottom: calc(var(--tab-clear) + 8px); }
 /* ── Modals: light top edge ── */
 .modal { box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 -20px 50px -20px rgba(0,0,0,0.8); }
 
+/* ── Variation menu ── one floating list per group, in the muscle's colour (--vc) */
+.var-sheet {
+  display: flex; flex-direction: column; max-height: 82vh;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 14px);
+  background:
+    radial-gradient(110% 200px at 0% 0%, color-mix(in srgb, var(--vc) 17%, transparent), transparent),
+    linear-gradient(180deg, #232326, #161618);
+}
+.var-sheet button { font: inherit; color: var(--text); cursor: pointer; }
+.var-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.var-sheet .modal-title { margin: 0 0 3px; font-size: 1.2rem; }
+.var-note { font-size: 0.8rem; color: var(--text-muted); }
+.var-x { flex: none; width: 44px; height: 44px; margin: -6px -8px 0 0; display: grid; place-items: center; border: 0; background: none; }
+.var-x .lc { width: 32px; height: 32px; padding: 7px; box-sizing: border-box; border-radius: 50%; background: rgba(255,255,255,0.09); }
+.var-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 8px -4px 0; padding: 0 4px 12px;
+  -webkit-mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 14px), transparent); }
+.var-head { display: flex; justify-content: space-between; margin: 14px 14px 7px 4px; font-size: 0.76rem; font-weight: 500; color: var(--text-muted); }
+.var-list { border-radius: 18px; overflow: hidden; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08); box-shadow: var(--card-edge); }
+.var-row { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 11px 14px 11px 12px; border: 0; background: none; text-align: left; }
+.var-row + .var-row { border-top: 1px solid rgba(255,255,255,0.07); }
+.var-row:active { background: rgba(255,255,255,0.06); }
+.var-row.on { background: color-mix(in srgb, var(--vc) 15%, transparent); }
+.var-dot { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.24); box-sizing: border-box; }
+.var-row.on .var-dot { border: 0; background: var(--vc); color: #101012; box-shadow: 0 0 14px -2px var(--vc); }
+.var-main { flex: 1; min-width: 0; }
+.var-row b { display: block; font-size: 0.95rem; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.var-row.on .var-main b { font-weight: 700; }
+.var-row small { display: block; margin-top: 2px; font-size: 0.78rem; line-height: 1.35; color: var(--text-muted); }
+.var-stat { flex: none; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.var-sheet .var-add { flex: none; min-height: 48px; margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--vc) 38%, transparent); background: color-mix(in srgb, var(--vc) 9%, transparent); color: var(--vc); font-size: 0.92rem; font-weight: 500; }
+
 /* ── Reduce Motion: everything holds still ── */
 @media (prefers-reduced-motion: reduce) {
   .ambient i { animation: none !important; }

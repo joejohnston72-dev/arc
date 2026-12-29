@@ -175,7 +175,7 @@ export const EXERCISES = [
   // ── Core ──
   { name: 'Plank',                           category: 'Core' },
   { name: 'Side Plank',                      category: 'Core' },
-  { name: 'Crunch',                          category: 'Core', logType: 'bodyweight' },
+  { name: 'Crunch',                          category: 'Core' },
   { name: 'Cable Crunch',                    category: 'Core' },
   { name: 'Crunch (Machine)',                category: 'Core' },
   { name: 'Leg Raise (Hanging)',             category: 'Core', logType: 'bodyweight' },
