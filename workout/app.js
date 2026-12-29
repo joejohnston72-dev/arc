@@ -11,6 +11,7 @@ import { nextWorkout, buildSplitsFromTemplates, copyExercises, sessionTs, pruneW
 import { buildRecords, sessionPBs, e1RM,
          getStreakSettings, saveStreakSettings, computeStreak, computeMilestones, currentIllness } from './achievements.js';
 import { asWorkingSet, workingSetsOf, workingSessions } from './workingSet.js';
+import { startTapLog } from './tapLog.js';
 import { weightNudge } from './weightNudge.js';
 import { CARDIO_MODES, DEFAULT_ROUNDS, DEFAULT_WORK, cardioSecs, cardioMode, cardioSummary } from './cardio.js';
 import { lifetimeTotals, weeklyVolumeHTML, muscleBalanceHTML,
@@ -920,8 +921,9 @@ document.getElementById('activeWorkout').addEventListener('focusout', () => fitA
 function refitAfterResume() {
   if (document.visibilityState !== 'visible') {
     // Leaving with the keyboard up is what strands the viewport offset: close it first.
+    // Any field over a locked page counts (picker search, plate calculator, setup…).
     const a = document.activeElement;
-    if (isTextField(a) && document.getElementById('activeWorkout').contains(a)) a.blur();
+    if (isTextField(a) && document.body.classList.contains('scroll-locked')) a.blur();
     return;
   }
   [0, 150, 500, 1200].forEach(ms => setTimeout(fitActiveWorkout, ms));
@@ -929,6 +931,8 @@ function refitAfterResume() {
 }
 document.addEventListener('visibilitychange', refitAfterResume);
 window.addEventListener('pageshow', refitAfterResume);
+// Control Centre, a banner or Siri takes focus without ever hiding the page.
+window.addEventListener('focus', refitAfterResume);
 function unfitActiveWorkout() {
   cancelAnimationFrame(fitRaf);
   const aw = document.getElementById('activeWorkout');
@@ -966,6 +970,35 @@ function realignPage() {
   }));
 }
 document.addEventListener('focusout', () => setTimeout(realignPage, 300));
+// Also watch the keyboard itself: re-rendering a row removes its focused input, and
+// WebKit then closes the keyboard without a focusout.
+let kbWasOpen = false;
+window.visualViewport?.addEventListener('resize', () => {
+  const open = window.innerHeight - window.visualViewport.height > 80;
+  if (kbWasOpen && !open) [100, 500].forEach(ms => setTimeout(realignPage, ms));
+  kbWasOpen = open;
+});
+// A locked page belongs at 0. If iOS moves it anyway (either direction, at any time),
+// put it back rather than wait for the next resume.
+let lastDriftFix = 0;
+function fixDrift() {
+  const vv = window.visualViewport;
+  if (realigning || !document.body.classList.contains('scroll-locked')) return;
+  if (vv && Math.abs(vv.scale - 1) > 0.01) return;
+  if (!Math.round(window.scrollY) && !Math.round(vv?.offsetTop || 0)) return;
+  if (isTextField(document.activeElement) || Date.now() - lastDriftFix < 1000) return;
+  lastDriftFix = Date.now();
+  logTap('drift');
+  realignPage();
+}
+window.addEventListener('scroll', fixDrift, { passive: true });
+window.visualViewport?.addEventListener('scroll', fixDrift);
+window.visualViewport?.addEventListener('resize', fixDrift);
+const logTap = startTapLog({
+  version: 'arc-v123',
+  load: () => db.get(STORE, 'tap-log'),
+  save: rows => db.set(STORE, 'tap-log', rows),
+});
 
 // Coach keyboard fit. #secCoach is a fixed column pinned above the tab bar, but on
 // iOS the keyboard only shrinks the VISUAL viewport — the composer ended up under
