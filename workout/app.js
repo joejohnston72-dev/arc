@@ -3,6 +3,7 @@ import db, { initialSync }              from '../shared/db.js';
 import { EXERCISES, CATEGORIES, CATEGORY_COLORS, muscleContributions } from './exercises.js';
 import { resolveCues } from './cues.js';
 import { familyOf, defaultAlias, groupByFamily, variationsOf, isParent } from './families.js';
+import { setupFor } from './setups.js';
 import { ROUTINE_LIBRARY } from './routineLibrary.js';
 import { MY_ROUTINES } from './myRoutines.js';
 import { nextWorkout, buildSplitsFromTemplates, copyExercises, sessionTs, pruneWeekPlan,
@@ -1150,11 +1151,14 @@ function lastTimeCardHTML(ex, lt) {
   </div>`;
 }
 
-// The exact variation to do (attachment, grip, stance), stored on the split
-// workout's exercise as `setup`. Read-only while training; typed in the editor.
+// The exact variation to do (attachment, grip, stance). A split workout's own
+// `setup` wins; otherwise the standard line for that exercise (setups.js), looked
+// up on render and never stored. Read-only while training; typed in the editor.
 function setupHTML(ex, ei) {
-  if (routineMode) return `<textarea class="ex-setup-input" rows="2" placeholder="Exact setup, e.g. rope, both arms" aria-label="Exact setup" data-ei="${ei}">${esc(ex.setup || '')}</textarea>`;
-  return ex.setup ? `<div class="ex-setup">${esc(ex.setup)}</div>` : '';
+  const std = setupFor(canonicalName(ex.name));
+  if (routineMode) return `<textarea class="ex-setup-input" rows="2" placeholder="${esc(std || 'Exact setup, e.g. rope, both arms')}" aria-label="Exact setup" data-ei="${ei}">${esc(ex.setup || '')}</textarea>`;
+  const line = ex.setup || std;
+  return line ? `<div class="ex-setup">${esc(line)}</div>` : '';
 }
 
 function buildExerciseBlock(ex, ei) {
@@ -1952,6 +1956,8 @@ async function openExerciseDetail(name) {
   // Target reps + form cues
   const range = resolveRepRange(def);
   const targetHTML = range ? `<div style="margin-bottom:14px"><span class="ed-target">${icon('target', { size: 15 })} Target ${range.min}–${range.max} reps</span></div>` : '';
+  const std = setupFor(name);
+  const setupCard = std ? `<div class="ed-card"><div class="ed-card-title">Setup</div><div class="ed-setup">${esc(std)}</div></div>` : '';
   const cues = resolveCues(name) || [];
   const cuesHTML = cues.length
     ? `<div class="ed-card"><div class="ed-card-title">Form cues</div><ul class="ed-cues">${cues.map((c, i) => `<li class="ed-cue"><span class="ed-cue-n">${i + 1}</span><span>${esc(c)}</span></li>`).join('')}</ul></div>`
@@ -1970,7 +1976,7 @@ async function openExerciseDetail(name) {
         : `<div class="ed-id-sub">If the app is splitting this lift across different names — a variation or one of your customs — merge them so their history counts as one.</div>`)
     + `<button class="ed-id-merge" id="edMerge">${icon('plus-circle', { size: 15 })} Merge another exercise into this</button></div>`;
 
-  document.getElementById('exDetailBody').innerHTML = heroHTML + progCard + familyCard + note + targetHTML + idCard + cuesHTML + histHTML;
+  document.getElementById('exDetailBody').innerHTML = heroHTML + setupCard + progCard + familyCard + note + targetHTML + idCard + cuesHTML + histHTML;
 
   // Actions (context-aware) — match by canonical so a merged identity still resolves to the live exercise
   const ei = activeSession ? (activeSession.exercises || []).findIndex(e => canonicalName(e.name) === name) : -1;
