@@ -13,7 +13,7 @@
 // Names not listed here fall back to "Parent (Variation)".
 export const FAMILIES = [
   ['Tricep Pushdown', [
-    ['Straight bar', 'Tricep Pushdown (Cable)', 'Triceps Pushdown', 'Triceps Pressdown'],
+    ['Straight bar', 'Tricep Pushdown (Cable)', 'Triceps Pushdown', 'Triceps Pressdown', 'Triceps Extension (Cable)'],
     ['Rope', 'Tricep Pushdown (Rope)', 'Triceps Rope Pushdown'],
     ['Reverse grip', 'Reverse Grip Tricep Pushdown'],
     ['Single arm', 'Single Arm Triceps Pushdown (Cable)'],
