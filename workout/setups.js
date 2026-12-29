@@ -300,7 +300,7 @@ export const SETUPS = {
   'Stair Master': 'Moving stairs. Stand tall, hands light on the rails.',
   'Stair Machine': 'Moving stairs. Stand tall, hands light on the rails.',
   'Stair Machine (Floors)': 'Moving stairs. Stand tall, hands light on the rails.',
-  'Cardio - 25min Stairs/Cycle': 'Stairs or indoor bike, your choice, 25 minutes.',
+  'Cardio - 25min Stairs/Cycle': 'Stairs or indoor bike, your choice.',
   'Assault Bike': 'Fan bike. Push and pull the handles while you pedal.',
   'Ski Erg': 'Standing, both arms together. Pull the handles down past your hips.',
   'Elliptical': 'Feet flat on the pedals. Push and pull the handles.',
