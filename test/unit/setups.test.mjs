@@ -8,7 +8,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => c ? pass++ : (fail++, console.log(`FAIL ${m}`));
 
 // Names whose setup nobody has confirmed. Leave them blank rather than guess.
-const UNKNOWN = new Set(['Menno Concentration Curl', 'Dumbell Cross-body Raise (Chest)',
+const UNKNOWN = new Set(['Dumbell Cross-body Raise (Chest)',
   'Seated leg press (sissy squat variation)', 'pulldown cable cruch']);
 
 for (const { name } of EXERCISES) ok(setupFor(defaultAlias(name) || name), `${name} has a setup line`);

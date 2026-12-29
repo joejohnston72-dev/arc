@@ -151,6 +151,7 @@ export const SETUPS = {
   'Hammer Curl (Cable)': 'Standing, rope on the low cable, both arms, palms facing each other. Elbows stay at your sides.',
   'Cross Body Hammer Curl': 'Standing, one dumbbell at a time, palm facing in. Curl across to the opposite shoulder.',
   'Concentration Curl': 'Seated, one dumbbell, elbow against your inner thigh. One arm at a time, palm up.',
+  'Menno Concentration Curl': 'Concentration curl with a dumbbell.',
   'Spider Curl': 'Chest on a bench at about 45°, arms hanging straight down in front. Palms up.',
   'Spider Curl (Dumbbell)': 'Chest on a bench at about 45°, one dumbbell in each hand hanging straight down. Palms up.',
   'Spider Curl (Barbell)': 'Chest on a bench at about 45°, barbell hanging straight down. Both arms, palms up.',
