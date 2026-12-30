@@ -2577,7 +2577,8 @@ async function chooseVariation(ei) {
   if (pick === '__new') {
     const v = (prompt('Name the variation, e.g. rope or single arm:', '') || '').replace(/[()]/g, '').trim().slice(0, 40);
     if (!v) return;
-    name = names.find(n => familyOf(n).variation.toLowerCase() === v.toLowerCase()) || `${parent} (${v[0].toUpperCase()}${v.slice(1)})`;
+    // canonicalName: typing "smith" picks the existing Smith machine variation.
+    name = names.find(n => familyOf(n).variation.toLowerCase() === v.toLowerCase()) || canonicalName(`${parent} (${v[0].toUpperCase()}${v.slice(1)})`);
     if (name === cur) return;
     await ensureExercisesInRepo([{ name, category: ex.category, logType: ex.logType }]);
   }

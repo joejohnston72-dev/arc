@@ -1,3 +1,5 @@
+import { EXERCISES } from './exercises.js';
+
 // Exercise families: the exercise is the parent, each variation is a child.
 //
 // A variation (attachment, equipment, body position, one or two arms) keeps its
@@ -42,17 +44,19 @@ export const FAMILIES = [
     ['Dumbbell', 'Skullcrusher (Dumbbell)'],
     ['Barbell', 'Skullcrusher (Barbell)'],
     ['Smith machine', 'Skullcrusher (Smith machine)'],
+    ['Bar not logged', 'Skull Crusher'],
   ]],
   ['Tricep Kickback', [
     ['Cable', 'Tricep Kickback (Cable)', 'Triceps Kickback (Cable)'],
+    ['Dumbbell', 'Tricep Kickback'],
   ]],
   ['Tricep Machine', [
-    ['Extension', 'Triceps Extension (Machine)'],
+    ['Extension', 'Tricep Extension (Machine)', 'Triceps Extension (Machine)'],
     ['Press', 'Seated Triceps Press'],
   ]],
   ['Bicep Curl', [
     ['Barbell', 'Barbell Curl', 'Bicep Curl (Barbell)'],
-    ['EZ bar', 'EZ Bar Biceps Curl'],
+    ['EZ bar', 'EZ Bar Curl', 'EZ Bar Biceps Curl'],
     ['Dumbbell', 'Dumbbell Curl', 'Bicep Curl (Dumbbell)'],
     ['Cable', 'Cable Curl', 'Bicep Curl (Cable)', 'Straight Bar Cable Curl'],
     ['Machine', 'Bicep Curl (Machine)'],
@@ -84,10 +88,12 @@ export const FAMILIES = [
   ]],
   ['Concentration Curl', [
     ['Menno', 'Menno Concentration Curl'],
+    ['Standard', 'Concentration Curl'],
   ]],
   ['Spider Curl', [
     ['Dumbbell', 'Spider Curl (Dumbbell)'],
     ['Barbell', 'Spider Curl (Barbell)'],
+    ['Equipment not logged', 'Spider Curl'],
   ]],
   ['Bench Press', [
     ['Barbell', 'Bench Press (Barbell)'],
@@ -100,11 +106,13 @@ export const FAMILIES = [
     ['Dumbbell', 'Incline Bench Press (Dumbbell)'],
     ['Smith machine', 'Incline Bench Press (Smith Machine)'],
     ['Barbell', 'Incline Bench Press (Barbell)'],
-    ['Machine', 'Multi-Press Incline Chest Press'],
+    ['Multi-press machine', 'Multi-Press Incline Chest Press'],
+    ['Machine', 'Incline Chest Press (Machine)'],
   ]],
   ['Decline Press', [
-    ['Barbell', 'Decline Bench Press (Barbell)'],
+    ['Barbell', 'Decline Bench Press', 'Decline Bench Press (Barbell)'],
     ['Iso-lateral machine', 'iso lateral decline press'],
+    ['Dumbbell', 'Decline Bench Press (Dumbbell)'],
   ]],
   ['Machine Chest Press', [
     ['Standard', 'Machine Chest Press', 'Chest Press (Machine)'],
@@ -118,8 +126,9 @@ export const FAMILIES = [
     ['Dumbbell', 'Chest Fly (Dumbbell)'],
     ['Incline dumbbell', 'Incline Chest Fly (Dumbbell)'],
     ['Seated cable', 'Seated Chest Flys (Cable)'],
-    ['Low cable', 'Low Cable Fly Crossovers'],
+    ['Low cable', 'Low Cable Fly', 'Low Cable Fly Crossovers'],
     ['Cross-body dumbbell raise', 'Dumbell Cross-body Raise (Chest)'],
+    ['High cable', 'High Cable Fly'],
   ]],
   ['Push Up', [
     ['Body or added weight', 'Push Up', 'Push Up (Weighted)'],
@@ -127,8 +136,10 @@ export const FAMILIES = [
   ['Lat Pulldown', [
     ['Wide grip', 'Lat Pulldown', 'Lat Pulldown (Cable)', 'Lat Pulldown (Wide Grip)'],
     ['Close grip, palms up', 'Close Grip Palms Up Pulldown', 'Close grip palms up pulldown (cable)'],
-    ['Close grip', 'Lat Pulldown (Close Grip)', 'Lat Pulldown - Close Grip (Cable)'],
-    ['Single arm', 'Single Arm Lat Pulldown'],
+    ['Neutral grip, close', 'Lat Pulldown (Close Grip)', 'Lat Pulldown - Close Grip (Cable)'],
+    ['Neutral grip, middle', 'Lat Pulldown (Neutral Grip)', 'Lat Pulldown (Neutral Grip, Medium)'],
+    ['Neutral grip, wide', 'Lat Pulldown (Wide Neutral Grip)'],
+    ['Single arm', 'Single Arm Lat Pulldown (Cable)', 'Single Arm Lat Pulldown'],
     ['Cross body', 'Cross Body Lat Pulldown'],
     ['Reverse grip', 'Reverse Grip Lat Pulldown (Cable)'],
     ['Machine', 'Lat Pulldown (Machine)'],
@@ -149,8 +160,9 @@ export const FAMILIES = [
     ['Barbell', 'Bent Over Row (Barbell)'],
     ['Smith machine', 'bent over row Smith Machine'],
     ['Dumbbell', 'Bent Over Row (Dumbbell)', 'Dumbbell Row'],
-    ['T-bar', 'T Bar Row'],
+    ['T-bar', 'T-Bar Row', 'T Bar Row'],
     ['Landmine', 'Landmine Row'],
+    ['Single arm dumbbell', 'Single Arm Dumbbell Row'],
   ]],
   ['Chest Supported Row', [
     ['Dumbbell', 'Chest Supported Row (Dumbbell)', 'Chest Supported Incline Row (Dumbbell)', 'Chest supported incline row (dumbell)'],
@@ -160,7 +172,7 @@ export const FAMILIES = [
     ['V grip', 'Seated Cable Row - V Grip (Cable)', 'Seated Cable Row - V Grip'],
     ['Handle not logged', 'Seated Cable Row'],
     ['Bar', 'Seated Cable Row - Bar Grip'],
-    ['Wide bar', 'Seated Cable Row - Bar Wide Grip'],
+    ['Wide bar', 'Cable Row (Wide Grip)', 'Seated Cable Row - Bar Wide Grip'],
     ['Single arm', 'Single Arm Cable Row'],
     ['Single arm, machine', 'Single arm seated cable row (machine)'],
     ['Single arm, kneeling', 'Single arm kneeling cable row'],
@@ -188,12 +200,13 @@ export const FAMILIES = [
   ]],
   ['Shoulder Press', [
     ['Iso-lateral machine', 'Iso Lateral Shoulder Press'],
-    ['Dumbbell', 'Seated Dumbbell Press', 'Shoulder Press (Dumbbell)', 'Seated Overhead Press (Dumbbell)'],
-    ['Machine', 'Seated Shoulder Press (Machine)'],
+    ['Seated dumbbell', 'Seated Dumbbell Press', 'Shoulder Press (Dumbbell)', 'Seated Overhead Press (Dumbbell)'],
+    ['Machine', 'Machine Shoulder Press', 'Seated Shoulder Press (Machine)'],
     ['Barbell', 'Overhead Press (Barbell)'],
     ['Smith machine', 'Overhead Press (Smith Machine)', 'Seated Shoulder Press (Smith Machine)'],
-    ['Arnold', 'Arnold Press (Dumbbell)'],
+    ['Arnold', 'Arnold Press', 'Arnold Press (Dumbbell)'],
     ['Cuban', 'Cuban Press'],
+    ['Standing dumbbell', 'Overhead Press (Dumbbell)'],
   ]],
   ['Lateral Raise', [
     ['Single arm cable', 'Single Arm Lateral Raise (Cable)'],
@@ -202,10 +215,11 @@ export const FAMILIES = [
     ['Machine', 'Lateral Raise (Machine)'],
     ['Seated dumbbell', 'Seated Lateral Raise (Dumbbell)', 'Seated Lateral Raise (Dumbell)'],
     ['Lean-away cable', 'Lean Away Laterals (Cable)'],
+    ['Lean-in cable', 'Lean-In Lateral Raise (Cable)'],
   ]],
   ['Rear Delt Fly', [
     ['Cable', 'Rear Delt Fly (Cable)', 'Rear Delt Reverse Fly (Cable)'],
-    ['Machine', 'Rear Delt Fly (Machine)', 'Rear Delt Reverse Fly (Machine)'],
+    ['Machine', 'Rear Delt Fly (Machine)', 'Rear Delt Reverse Fly (Machine)', 'Reverse Pec Deck'],
     ['Single arm cable', 'Reverse Fly Single Arm (Cable)'],
     ['Dumbbell', 'Rear Delt Fly (Dumbbell)'],
   ]],
@@ -215,7 +229,7 @@ export const FAMILIES = [
   ['Upright Row', [
     ['Cable', 'Upright Row (Cable)'],
     ['Dumbbell', 'Upright Row (Dumbbell)'],
-    ['Barbell', 'Upright Row (Barbell)'],
+    ['Barbell', 'Upright Row', 'Upright Row (Barbell)'],
   ]],
   ['Squat', [
     ['Barbell', 'Squat (Barbell)'],
@@ -241,19 +255,19 @@ export const FAMILIES = [
     ['Single leg', 'Leg Extension (Single Leg)', 'Single Leg Extensions'],
   ]],
   ['Split Squat', [
-    ['Bulgarian', 'Bulgarian Split Squat'],
+    ['Bulgarian', 'Bulgarian Split Squat', 'Bulgarian Split Squat (Dumbbell)'],
     ['Bulgarian, Smith', 'Bulgarian split squat (smith)', 'Bulgarian Split Squats (Smith Machine)'],
     ['Smith machine', 'Split Squat (Smith)'],
   ]],
   ['Lunge', [
-    ['Walking dumbbell', 'Walking Lunge (Dumbbell)'],
+    ['Walking', 'Walking Lunge', 'Walking Lunge (Dumbbell)'],
     ['Barbell', 'Lunge (Barbell)'],
   ]],
   ['Romanian Deadlift', [
     ['Barbell', 'Romanian Deadlift', 'Romanian Deadlift (Barbell)'],
     ['Dumbbell', 'Romanian Deadlift (Dumbbell)'],
     ['Smith machine', 'Romanian Deadlift (Smith Machine)'],
-    ['Kettlebell', 'Romanian deadlifts (kettle Bell)'],
+    ['Kettlebell', 'Kettlebell Romanian Deadlift', 'Romanian deadlifts (kettle Bell)'],
   ]],
   ['Leg Curl', [
     ['Lying', 'Leg Curl (Lying)', 'Lying Leg Curl (Machine)'],
@@ -267,17 +281,18 @@ export const FAMILIES = [
   ]],
   ['Glute Kickback', [
     ['Machine', 'Glute Kickback (Machine)'],
+    ['Cable', 'Cable Kickback'],
   ]],
   ['Cable Pull Through', [
     ['Cable', 'Cable Pull Through'],
   ]],
   ['Hip Adduction & Abduction', [
     ['Adduction machine', 'Hip Adduction (Machine)'],
-    ['Abduction machine', 'Hip Abduction (Machine)'],
+    ['Abduction machine', 'Abductor Machine', 'Hip Abduction (Machine)'],
     ['Abduction cable', 'Hip Abduction (Cable)'],
   ]],
   ['Calf Raise', [
-    ['Standing, Smith', 'Standing Calf Raise (Smith)'],
+    ['Standing, Smith', 'Calf Raise (Smith Machine)', 'Standing Calf Raise (Smith)'],
     ['Standing machine', 'Calf Raise (Standing Machine)', 'Standing Calf Raise (Machine)'],
     ['Horizontal press', 'Super Horizontal Calf Press'],
     ['Extension machine', 'Calf Extension (Machine)'],
@@ -313,6 +328,14 @@ export const FAMILIES = [
   ]],
 ];
 
+// Duplicate names of an exercise that has no variations: { extra name: identity }.
+export const SAME_AS = {
+  'Stair Machine': 'Stair Master',
+  'Stair Machine (Floors)': 'Stair Master',
+  'incline walk': 'Incline Walk (Treadmill)',
+  'Sitting Cycle': 'Cycling (Stationary)',
+};
+
 const byName = new Map();      // lower-case name -> { parent, variation, identity }
 const parentOrder = new Map(); // lower-case parent -> Map(identity -> index)
 for (const [parent, rows] of FAMILIES) {
@@ -320,21 +343,52 @@ for (const [parent, rows] of FAMILIES) {
   for (const [variation, identity, ...others] of rows)
     for (const n of [identity, ...others]) byName.set(n.toLowerCase(), { parent, variation, identity });
 }
+const sameAs = new Map(Object.entries(SAME_AS).map(([n, id]) => [n.toLowerCase(), id]));
+
+// A spelling-proof key, so "Incline bench press (smith)" meets "Incline Bench
+// Press (Smith Machine)": ignores case, punctuation, word order, plurals and the
+// usual short forms.
+const WORDS = { dumbell: 'dumbbell', db: 'dumbbell', bb: 'barbell', flye: 'fly', flie: 'fly', pressdown: 'pushdown', one: 'single' };
+export function nameKey(name) {
+  return String(name || '').toLowerCase()
+    .replace(/smith[\s-]*machine/g, 'smith').replace(/kettle[\s-]+bell/g, 'kettlebell')
+    .replace(/skull[\s-]*crusher/g, 'skull crusher').replace(/\b(pull|push|chin|sit)[\s-]*up/g, '$1 up')
+    .split(/[^a-z0-9°]+/).filter(Boolean)
+    .map(w => (w.length > 2 && /[^s]s$/.test(w) ? w.slice(0, -1) : w)).map(w => WORDS[w] || w)
+    .sort().join(' ');
+}
+// key -> identity. A key that fits two different exercises maps to null: no guess.
+const byKey = new Map();
+const addKey = (n, id) => { const k = nameKey(n); byKey.set(k, byKey.has(k) && byKey.get(k) !== id ? null : id); };
+for (const { name } of EXERCISES) addKey(name, byName.get(name.toLowerCase())?.identity || name);
+for (const [n, id] of Object.entries(SAME_AS)) addKey(n, id);
+for (const [parent, rows] of FAMILIES) for (const [variation, ...names] of rows) {
+  for (const n of names) addKey(n, names[0]);
+  addKey(`${parent} (${variation})`, names[0]);
+  if (variation === 'Body or added weight') for (const v of ['Bodyweight', 'Weighted']) addKey(`${parent} (${v})`, names[0]);
+}
+const library = new Map(EXERCISES.map(e => [e.name.toLowerCase(), e.name]));
+
+// The one name this exercise is known by: exact names first, then spelling variants.
+function identityOf(name) {
+  const lc = String(name || '').toLowerCase();
+  return byName.get(lc)?.identity || sameAs.get(lc) || library.get(lc) || byKey.get(nameKey(name)) || null;
+}
 
 // → { parent, variation, listed }. variation is '' when the name has none.
 export function familyOf(name) {
-  const hit = byName.get(String(name || '').toLowerCase());
+  const hit = byName.get(String(name || '').toLowerCase()) || byName.get(String(identityOf(name) || '').toLowerCase());
   if (hit) return { parent: hit.parent, variation: hit.variation, listed: true };
   const m = /^(.+?)\s*\(([^()]+)\)\s*$/.exec(name || '');
   return m ? { parent: m[1], variation: m[2], listed: false }
            : { parent: name || '', variation: '', listed: false };
 }
 
-// The identity a listed duplicate name folds onto, or null when it is already the
-// identity or isn't listed.
+// The identity a duplicate name folds onto, or null when it is already the
+// identity or isn't known.
 export function defaultAlias(name) {
-  const hit = byName.get(String(name || '').toLowerCase());
-  return hit && hit.identity !== name ? hit.identity : null;
+  const id = identityOf(name);
+  return id && id !== name ? id : null;
 }
 
 // Group items (anything with a name) by parent, keeping first-seen order.
