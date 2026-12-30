@@ -13,7 +13,7 @@ const e1RM = (w, r) => (r > 0 ? w * (1 + r / 30) : w);
 export const SECRET_KEYS = new Set(['anthropic-key']);
 // Keys left out of a backup and ignored on import: credentials, plus device-only
 // resume state (restoring it brought back a stale "Resume workout?" prompt).
-export const SKIP_KEYS = new Set([...SECRET_KEYS, 'active-session', 'active-rest']);
+export const SKIP_KEYS = new Set([...SECRET_KEYS, 'active-session', 'active-rest', 'tap-log']);
 
 export const SET_COLUMNS = [
   'session_id', 'date', 'weekday', 'start_time', 'end_time', 'session_duration_sec', 'session_title',
