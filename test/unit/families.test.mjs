@@ -1,7 +1,7 @@
 // Exercise families: parent/variation lookup and default aliases.
 //   node test/unit/families.test.mjs
 import { EXERCISES } from '../../workout/exercises.js';
-import { FAMILIES, familyOf, defaultAlias, groupByFamily, variationsOf } from '../../workout/families.js';
+import { FAMILIES, familyOf, defaultAlias, groupByFamily, variationsOf, nameKey } from '../../workout/families.js';
 
 let pass = 0, fail = 0;
 const eq = (a, b, m) => JSON.stringify(a) === JSON.stringify(b) ? pass++
@@ -39,6 +39,25 @@ for (const { name } of EXERCISES) {
 for (const [p, rows] of FAMILIES) for (const [v, id] of rows) {
   const other = labels.get(`${p}|${v}`.toLowerCase());
   if (other) eq(other, id, `${p}, ${v} listed once`);
+}
+
+// Other spellings of a known name fold onto it, whatever the case, order or short form.
+for (const [a, b] of [
+  ['Incline bench press (smith)', 'Incline Bench Press (Smith Machine)'],
+  ['Seated cable row (V grip)', 'Seated Cable Row - V Grip (Cable)'],
+  ['Dumbell Bench Press', 'Bench Press (Dumbbell)'],
+  ['Pull-Ups', 'Pull Up'], ['Pull Up (Bodyweight)', 'Pull Up'],
+  ['Stair Machine', 'Stair Master'], ['incline walk', 'Incline Walk (Treadmill)'],
+]) eq(defaultAlias(a), b, `${a} = ${b}`);
+eq(familyOf('Bench Press (smith)').variation, 'Smith machine', 'short form reads as its variation');
+for (const n of ['Squat', 'Overhead Press', 'Cycling', 'Arm Extension', 'Lat Pulldown (Towel)']) eq(defaultAlias(n), null, `${n} is not guessed`);
+
+// Two different exercises never share a spelling key, so the fold can't pick wrongly.
+const keys = new Map();
+for (const n of [...EXERCISES.map(e => e.name), ...FAMILIES.flatMap(([, rows]) => rows.flatMap(r => r.slice(1)))]) {
+  const id = defaultAlias(n) || n, k = nameKey(n);
+  if (keys.has(k)) eq(id, keys.get(k), `${n}: one key, one exercise`);
+  keys.set(k, id);
 }
 
 // Unlisted names.
