@@ -405,7 +405,7 @@
     .cp-prio { display:flex; flex-wrap:wrap; gap:6px; }
     .cp-prio-chip {
       background:var(--surface2); border:1px solid var(--border); color:var(--text-muted);
-      border-radius:999px; padding:6px 11px; font-size:0.78rem; font-weight:600;
+      border-radius:999px; padding:6px 11px; font-size:0.78rem; font-weight:500;
       cursor:pointer; -webkit-tap-highlight-color:transparent; display:inline-flex; align-items:center; gap:4px;
     }
     .cp-prio-chip[data-state="boost"] { border-color:var(--blue); color:var(--blue); background:rgba(var(--blue-rgb),0.12); }
@@ -423,7 +423,7 @@
     .ivl-start[hidden] { display:none; }
     .ivl-start.on { background:none; border-color:var(--border); color:var(--text-muted); }
     .ex-rep-range { font-size:0.72rem; font-weight:500; color:var(--blue); margin:-4px 0 8px; padding-left:16px; min-height:1em; }
-    .ex-variation { display:inline-flex; align-items:center; gap:4px; margin:-2px 0 8px 16px; padding:5px 11px; min-height:30px; border:1px solid var(--border); border-radius:999px; background:var(--surface2); color:var(--text); font:inherit; font-size:0.8rem; font-weight:600; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .ex-variation { display:inline-flex; align-items:center; gap:4px; margin:-2px 0 8px 16px; padding:5px 11px; min-height:30px; border:1px solid var(--border); border-radius:999px; background:var(--surface2); color:var(--text); font:inherit; font-size:0.8rem; font-weight:500; cursor:pointer; -webkit-tap-highlight-color:transparent; }
     .ep-family { padding:14px 0 4px; font-size:0.92rem; font-weight:700; color:var(--text); }
     .ep-family span { font-size:0.74rem; font-weight:500; color:var(--text-muted); margin-left:6px; }
     .ep-item.ep-child { padding-left:14px; }
@@ -640,7 +640,7 @@
     .plate-pills { display:flex; flex-wrap:wrap; gap:6px; }
     .plate-pill {
       min-width:34px; padding:8px 9px; border-radius:8px; text-align:center;
-      font-size:0.9rem; font-weight:800; font-variant-numeric:tabular-nums;
+      font-size:0.9rem; font-weight:700; font-variant-numeric:tabular-nums;
       box-shadow:inset 0 0 0 1px rgba(0,0,0,0.15);
     }
     .plate-empty { color:var(--text-muted); font-size:0.85rem; }
@@ -1390,7 +1390,7 @@
       text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
     .lib-disclose:active { opacity:.7; }
     .lib-disclose .ld-label { flex:1; min-width:0; }
-    .lib-disclose .ld-meta { font-size:0.72rem; font-weight:600; color:var(--text-muted); }
+    .lib-disclose .ld-meta { font-size:0.72rem; font-weight:500; color:var(--text-muted); }
     .lib-disclose .ld-chev { display:inline-flex; color:var(--text-muted); transition:transform .2s ease; }
     .lib-disclose[aria-expanded="true"] .ld-chev { transform:rotate(90deg); }
     .lib-browse { margin-top:0; }
@@ -1489,7 +1489,7 @@
     /* Identity / history-mapping card */
     .ed-id-sub { font-size:0.8rem; line-height:1.45; color:var(--text-muted); margin-bottom:12px; }
     .ed-id-chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
-    .ed-id-chip { display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; font-weight:600; color:var(--text);
+    .ed-id-chip { display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; font-weight:500; color:var(--text);
       background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:6px 6px 6px 11px; }
     .ed-id-x { display:inline-flex; align-items:center; justify-content:center; background:none; border:none; color:var(--text-muted);
       cursor:pointer; padding:2px; border-radius:6px; -webkit-tap-highlight-color:transparent; }
@@ -1789,6 +1789,7 @@
   <!-- Motion layer last so it can refine the inline transitions above -->
   <link rel="stylesheet" href="motion.css">
   <link rel="stylesheet" href="depth.css">
+  <link rel="stylesheet" href="screens.css">
   <link rel="stylesheet" href="yearReview.css">
 </head>
 <body>
@@ -1796,8 +1797,8 @@
   <!-- Auth overlay (self-contained login; no more redirect to the retired hub) -->
   <div class="auth-overlay" id="authOverlay">
     <div class="auth-card">
-      <div class="auth-icon"><i data-lucide="dumbbell" data-size="44"></i></div>
-      <h2 class="auth-title">Arc</h2>
+      <div class="auth-icon"><img class="auth-mark" src="icon.png" alt="" width="92" height="92"></div>
+      <h2 class="auth-title">ARC</h2>
       <p class="auth-sub">Sign in with your email to keep your training synced across all your devices.</p>
       <div id="authForm">
         <input class="auth-input" id="authEmail" type="email" placeholder="your@email.com" autocomplete="email">
@@ -1985,7 +1986,7 @@
       <button class="rest-bar-step" onclick="bumpRest(15)" data-tip="+15 seconds" title="+15 seconds">+15</button>
       <button class="rest-bar-skip" onclick="skipRest()">Skip</button>
     </div>
-    <button class="add-exercise-btn" id="awAddExBtn"><i data-lucide="plus" data-size="18"></i> Add Exercise</button>
+    <button class="add-exercise-btn" id="awAddExBtn"><i data-lucide="plus" data-size="18"></i> Add exercise</button>
     <!-- Swaps in for Add Exercise while reordering (see #activeWorkout.reordering) -->
     <button class="reorder-done-btn" id="reorderDoneBtn"><i data-lucide="check" data-size="18"></i> Done reordering</button>
   </div>
@@ -2050,7 +2051,7 @@
     <div id="summaryCoachNote"></div>
     <div class="summary-btns">
       <button class="summary-btn summary-btn-discard" id="discardBtn">Discard</button>
-      <button class="summary-btn summary-btn-save"    id="saveBtn">Save Workout</button>
+      <button class="summary-btn summary-btn-save"    id="saveBtn">Save workout</button>
     </div>
   </div>
 </div>
@@ -2101,13 +2102,13 @@
 <!-- ── Add custom exercise modal ── -->
 <div class="modal-backdrop" id="customExModal">
   <div class="modal">
-    <p class="modal-title">Add Custom Exercise</p>
+    <p class="modal-title">Add custom exercise</p>
     <div class="form-group">
       <label class="form-label">Name</label>
       <input class="form-input" id="customExName" placeholder="Exercise name" maxlength="50">
     </div>
     <div class="form-group">
-      <label class="form-label">Muscle Group</label>
+      <label class="form-label">Muscle group</label>
       <select class="form-input" id="customExCat"></select>
     </div>
     <div class="form-group">
@@ -2124,14 +2125,14 @@
 <!-- ── Edit exercise modal (writes to the core library) ── -->
 <div class="modal-backdrop" id="editExModal">
   <div class="modal">
-    <p class="modal-title">Edit Exercise</p>
+    <p class="modal-title">Edit exercise</p>
     <div class="form-group">
       <label class="form-label">Name</label>
       <input class="form-input" id="editExName" placeholder="Exercise name" maxlength="50">
       <div class="form-hint" id="editExNameHint" style="display:none;font-size:0.72rem;color:var(--text-muted);margin-top:5px">Built-in exercise — name is fixed, but you can change its muscle group and how it's tracked.</div>
     </div>
     <div class="form-group">
-      <label class="form-label">Muscle Group</label>
+      <label class="form-label">Muscle group</label>
       <select class="form-input" id="editExCat"></select>
     </div>
     <div class="form-group">
@@ -2192,7 +2193,7 @@
 <!-- ── Streak settings modal ── -->
 <div class="modal-backdrop" id="streakModal">
   <div class="modal">
-    <p class="modal-title" style="display:flex;align-items:center;gap:7px"><span style="color:var(--amber);display:flex"><i data-lucide="flame" data-size="18"></i></span> Weekly Streak</p>
+    <p class="modal-title" style="display:flex;align-items:center;gap:7px"><span style="color:var(--amber);display:flex"><i data-lucide="flame" data-size="18"></i></span> Weekly streak</p>
     <div class="form-group">
       <label class="form-label">Workouts per week to keep the streak</label>
       <input class="form-input" id="streakTargetInput" type="number" min="1" max="7" inputmode="numeric">
@@ -2223,7 +2224,7 @@
 <!-- ── Coach API key modal ── -->
 <div class="modal-backdrop" id="coachKeyModal">
   <div class="modal">
-    <p class="modal-title" style="display:flex;align-items:center;gap:7px"><span style="color:var(--blue);display:flex"><i data-lucide="bot" data-size="18"></i></span> Coach — Anthropic API Key</p>
+    <p class="modal-title" style="display:flex;align-items:center;gap:7px"><span style="color:var(--purple);display:flex"><i data-lucide="bot" data-size="18"></i></span> Coach: Anthropic API key</p>
     <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:14px;line-height:1.5">
       Powers the AI coach (Claude Sonnet). Get one at console.anthropic.com — about £0.01 per message. Stored on your device.
     </p>

@@ -1,0 +1,279 @@
+/* ── Screens layer ───────────────────────────────────────────────────────────
+   Carries the depth look (depth.css) onto everything that opens over the tabs:
+   the live workout, exercise picker, exercise page, history, split pages, sheets
+   and sign-in. Loaded after depth.css. Paint only: no layout maths depends on it. */
+
+/* Form controls don't inherit the page font by default. */
+button, input, select, textarea { font-family: inherit; }
+
+:root {
+  --card-fill:
+    linear-gradient(170deg, rgba(var(--tint, var(--sec-rgb)),0.07), rgba(var(--tint, var(--sec-rgb)),0) 60%),
+    linear-gradient(180deg, rgba(34,34,37,0.92), rgba(22,22,24,0.92));
+  --quiet-fill: rgba(255,255,255,0.055);
+  --quiet-line: rgba(255,255,255,0.09);
+  --btn-glow: inset 0 1px 0 rgba(255,255,255,0.28), 0 6px 20px -6px rgba(var(--blue-rgb),0.6);
+}
+
+/* ── One hue per screen ── the same rule as the tabs: workout and exercise pages
+   are Train blue, history is Progress teal, split pages are Library orange. */
+#activeWorkout, #exercisePicker, #exerciseDetail, .auth-overlay { --sec-rgb: var(--blue-rgb); }
+#historyDetail { --sec-rgb: var(--teal-rgb); --blue: var(--teal); --blue-rgb: var(--teal-rgb); }
+#routineLibrary, #libraryDetail, #splitEditor { --sec-rgb: var(--orange-rgb); --blue: var(--orange); --blue-rgb: var(--orange-rgb); --train: var(--orange); }
+
+/* ── Ambient glow ── these screens are opaque, so they paint their own (still)
+   version of .ambient. Gradients stay put while the content scrolls. */
+#activeWorkout, #exercisePicker, #exerciseDetail, #historyDetail,
+#routineLibrary, #libraryDetail, #splitEditor, .auth-overlay {
+  background:
+    radial-gradient(75vw 38vh at 50% 2vh, rgba(var(--tod-rgb),0.22), transparent),
+    radial-gradient(60vw 34vh at 100% 14vh, rgba(var(--sec-rgb),0.17), transparent),
+    var(--bg);
+}
+.aw-header, .aw-footer, #activeWorkout.focus-view #awFocusBar { background: none; }
+.aw-footer { border-top: 0; position: relative; }
+/* Soft edges where the scrolling list meets the header and footer */
+.aw-header, #awFocusBar { position: relative; }
+.aw-footer::before, #activeWorkout:not(.focus-view) .aw-header::after, #awFocusBar::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 18px; pointer-events: none; z-index: 5;
+}
+#activeWorkout .aw-header::after, #awFocusBar::after { top: 100%; height: 12px; background: linear-gradient(to bottom, rgba(12,12,13,0.2), rgba(12,12,13,0)); }
+.aw-footer::before { bottom: 100%; background: linear-gradient(to top, rgba(12,12,13,0.85), rgba(12,12,13,0)); }
+
+/* Page headers: frosted, so the glow reads through */
+#exerciseDetail .page-header, #historyDetail .page-header, #routineLibrary .page-header,
+#libraryDetail .page-header, #splitEditor .page-header {
+  background: none; margin-bottom: 8px;
+}
+#exerciseDetail .page-header::before, #historyDetail .page-header::before, #routineLibrary .page-header::before,
+#libraryDetail .page-header::before, #splitEditor .page-header::before {
+  content: ''; position: absolute; inset: 0 0 -14px; z-index: -1; pointer-events: none;
+  background: rgba(12,12,13,0.62);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent);
+}
+
+/* ── Round glass icon buttons ── */
+.back-btn, .header-icon-btn, .chooser-close {
+  flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center;
+  border: 1px solid var(--quiet-line); border-radius: 50%;
+  background: var(--quiet-fill); color: var(--text); box-shadow: var(--card-edge);
+}
+.back-btn .lc { width: 20px; height: 20px; }
+.chooser-close { margin: -8px -4px -8px 0; }
+
+/* ── Live workout ── */
+.aw-header { gap: 8px; padding-bottom: 12px; }
+.aw-title-input { font-size: 1.08rem; letter-spacing: -0.3px; text-overflow: ellipsis; }
+#awFinishBtn {
+  flex: none; min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 0.88rem; font-weight: 700;
+  border: 1px solid rgba(var(--blue-rgb),0.38); background: rgba(var(--blue-rgb),0.13); color: var(--blue);
+}
+/* Every set ticked: Finish becomes the screen's primary action */
+#activeWorkout:has(.set-row):not(:has(.set-row:not(.done))) #awFinishBtn {
+  background: var(--blue); border-color: transparent; color: var(--on-accent); box-shadow: var(--btn-glow);
+}
+.fm-rail-bar { height: 4px; }
+
+/* Each exercise is a floating card */
+.aw-body { padding-top: 4px; }
+.ex-block, #activeWorkout.reordering .ex-block {
+  --tint: var(--blue-rgb);
+  background: var(--card-fill); border: 1px solid rgba(var(--tint),0.16); border-radius: 20px;
+  box-shadow: var(--card-edge), var(--card-drop);
+}
+.ex-block { padding: 14px 14px 12px; margin-bottom: 14px; }
+/* …and the one you're on is the lit hero: the first with a set still to do */
+.ex-block:has(.set-row:not(.done)):not(.ex-block:has(.set-row:not(.done)) ~ .ex-block) {
+  background:
+    radial-gradient(120% 260px at 0% 0%, rgba(var(--tint),0.19), transparent 70%),
+    linear-gradient(180deg, rgba(36,36,40,0.95), rgba(22,22,24,0.95));
+  border-color: rgba(var(--tint),0.32);
+  box-shadow: var(--card-edge), 0 1px 2px rgba(0,0,0,0.4), 0 22px 46px -20px rgba(var(--tint),0.45), 0 18px 36px -22px rgba(0,0,0,0.9);
+}
+/* Supersets: one card, joined by the group's colour */
+.ex-block.ss-member { margin-left: 0; padding-left: 14px; border-left: 3px solid var(--ss, var(--purple)); }
+.ex-block.ss-first { padding-top: 14px; }
+#activeWorkout:not(.reordering):not(.focus-view) .ex-block.ss-member:not(.ss-last) { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+#activeWorkout:not(.reordering):not(.focus-view) .ex-block.ss-member:not(.ss-first) { border-top-left-radius: 0; border-top-right-radius: 0; border-top-color: var(--border); }
+
+.ex-block-header { margin-bottom: 8px; gap: 2px; }
+.ex-cat-dot { box-shadow: 0 0 10px -1px currentColor; margin-right: 6px; }
+.ex-name { font-size: 1.12rem; letter-spacing: -0.3px; min-width: 0; }
+.ex-note-btn, .ex-cue-btn, .ex-menu-btn {
+  flex: none; width: 36px; height: 44px; margin: -8px 0; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-muted);
+}
+.ex-menu-btn { margin-right: -8px; }
+
+.ex-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.ex-meta .ex-variation { margin: 0; padding: 6px 12px; min-height: 34px; font-size: 0.82rem; font-weight: 500; background: var(--quiet-fill); border-color: var(--quiet-line); }
+.ex-meta .ex-rep-range { margin: 0; padding: 0; min-height: 0; font-size: 0.8rem; }
+.ex-meta .ex-rep-range:empty { display: none; }
+.ex-setup, .ex-prev-note, .ex-rest-control { padding-left: 0; }
+.ex-setup { font-size: 0.84rem; color: var(--text-muted); }
+.ex-rest-control { margin-bottom: 12px; }
+.ex-rest-icon { color: var(--text-muted); }
+.ex-rest-step, .ex-work-step, .ex-plate-btn {
+  position: relative; width: 36px; height: 36px; border-radius: 50%;
+  background: var(--quiet-fill); border: 1px solid var(--quiet-line); color: var(--text);
+}
+/* 44px touch target around the 36px circle */
+.ex-rest-step::before, .ex-work-step::before, .ex-plate-btn::before { content: ''; position: absolute; inset: -4px; }
+.ex-rest-value, .ex-work-value { border: 0; background: none; font-size: 0.95rem; min-height: 36px; }
+.ex-work-value { line-height: 36px; }
+
+/* Selected pills use the warm gradient, like the tabs' switches */
+.cardio-type, .cp-seg { margin-left: 0; border: 0; background: rgba(255,255,255,0.05); box-shadow: inset 0 1px 2px rgba(0,0,0,0.35); }
+.cardio-type button[aria-pressed="true"], .cp-seg button.on, .ep-filter.active, .rest-preset.active {
+  background: var(--warm-grad); color: #1a1208; border-color: transparent; font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 4px 14px -4px rgba(var(--warm-rgb),0.6);
+}
+.ivl-start { width: 100%; margin-left: 0; min-height: 48px; border-radius: 14px; }
+
+.ex-notes-input, .ex-setup-input { background: var(--quiet-fill); border: 1px solid var(--quiet-line); border-radius: 12px; min-height: 42px; padding: 9px 12px; margin-bottom: 12px; }
+.ex-notes-input:focus, .ex-setup-input:focus { border-color: rgba(var(--blue-rgb),0.7); }
+
+/* Sets */
+.sets-table th { font-weight: 500; letter-spacing: .06em; }
+.sets-table th:first-child { text-align: center; }
+.sets-table th:last-child { width: 46px; }
+.set-input { background: rgba(255,255,255,0.055); border-color: rgba(255,255,255,0.07); border-radius: 12px; padding: 10px 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.set-row.done .set-input { font-weight: 700; }
+.set-row.done td:first-child { border-radius: 12px 0 0 12px; }
+.set-row.done td:last-child { border-radius: 0 12px 12px 0; }
+.set-check { width: 36px; height: 36px; border-width: 1.5px; position: relative; }
+.set-check::before { content: ''; position: absolute; inset: -5px; }
+.set-row.done .set-check { transform: none; box-shadow: 0 0 16px -3px rgba(var(--green-rgb),0.7); }
+.add-set-mini { min-height: 40px; border: 0; border-radius: 12px; background: rgba(255,255,255,0.035); font-size: 0.8rem; font-weight: 500; }
+
+/* Focus view: one full-height card per exercise, last time folded into it */
+#activeWorkout.focus-view .ex-block { padding: 14px; margin-bottom: 12px; min-height: calc(100% - 12px); }
+#activeWorkout.focus-view .ex-last-card { background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0 0 14px; }
+#activeWorkout.focus-view .ex-last-card + * { margin-top: 16px; }
+#activeWorkout.focus-view .set-check { transform: none; width: 40px; height: 40px; }
+.lt-chip { background: var(--quiet-fill); }
+
+/* Rest timer and footer */
+#restBar.visible { display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; grid-template-areas: "name down up skip" "count down up skip"; gap: 0 8px; padding: 11px 12px 9px 16px; }
+#restBar {
+  --tint: var(--blue-rgb);
+  background: var(--card-fill); border: 1px solid rgba(var(--blue-rgb),0.32); border-radius: 22px;
+  box-shadow: var(--card-edge), 0 18px 40px -18px rgba(var(--blue-rgb),0.6), 0 8px 24px -12px rgba(0,0,0,0.8);
+}
+#restBar .rest-bar-name { grid-area: name; font-size: 0.76rem; }
+#restBar .rest-bar-count { grid-area: count; min-width: 0; text-align: left; font-size: 1.9rem; line-height: 1.1; }
+#restBar .rest-bar-step { grid-area: down; align-self: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--quiet-fill); border: 1px solid var(--quiet-line); }
+#restBar .rest-bar-step ~ .rest-bar-step { grid-area: up; }
+#restBar .rest-bar-skip { grid-area: skip; align-self: center; min-height: 44px; padding: 0 18px; border-radius: 22px; box-shadow: var(--btn-glow); }
+.add-exercise-btn { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; border-radius: 16px; border: 1px solid var(--quiet-line); background: rgba(30,30,33,0.72); color: var(--blue); box-shadow: var(--card-edge); }
+.reorder-done-btn { min-height: 48px; border-radius: 16px !important; box-shadow: var(--btn-glow); }
+
+/* Reorder */
+#activeWorkout.reordering .ex-block { border-radius: 16px; padding: 14px; margin-bottom: 8px; }
+#activeWorkout.reordering .ex-block.ss-last { margin-bottom: 0; }
+#activeWorkout.reordering .ex-cat-dot { margin-left: 6px; }
+.ss-unit { border-radius: 16px; }
+.ss-unit.dragging { background: none; }
+
+/* Workout in progress bar: floats like the tab bar */
+#miniBar { min-height: 48px; border-radius: 18px; background: linear-gradient(180deg, #5bbbe6, var(--blue)); box-shadow: var(--btn-glow), 0 12px 28px -10px rgba(0,0,0,0.8); }
+
+/* ── Exercise picker ── */
+.ep-search, .lib-search-wrap { background: var(--quiet-fill); border-color: var(--quiet-line); border-radius: 16px; min-height: 46px; }
+.ep-cancel { min-height: 44px; font-weight: 500; }
+.ep-filter { min-height: 34px; padding: 0 14px; background: none; border: 1px solid var(--border); font-weight: 500; }
+.ep-item { border-bottom-color: var(--border); }
+.ep-cat-pill { border-radius: 999px; padding: 3px 9px; }
+.ep-match-card.ep-item {
+  display: block; padding: 14px; margin-bottom: 10px; border-radius: 20px;
+  background: var(--card-fill); border: 1px solid rgba(var(--sec-rgb),0.16); box-shadow: var(--card-edge), var(--card-drop);
+}
+.ep-match-card.first { border-color: rgba(var(--sec-rgb),0.36); }
+.ep-custom-row { border-top: 0; }
+
+/* ── Quiet full-width buttons (no dashed boxes) ── */
+.ep-custom-btn, .import-btn, .bw-log, .new-routine-btn, .se-danger {
+  min-height: 46px; border-style: solid; border-radius: 14px;
+}
+.ep-custom-btn, .import-btn { background: var(--quiet-fill); border-color: var(--quiet-line); color: var(--text); font-weight: 500; }
+.bw-log { border-color: rgba(var(--orange-rgb),0.3); background: rgba(var(--orange-rgb),0.08); color: var(--fuel); }
+
+/* ── Detail pages: sections are floating cards ── */
+.ed-card, .hd-ex, .lib-day-card, .split-card, .se-list {
+  --tint: var(--sec-rgb);
+  background: var(--card-fill); border: 1px solid rgba(var(--tint),0.16); border-radius: 20px;
+  box-shadow: var(--card-edge), var(--card-drop);
+  padding: 16px; margin: 0 0 14px;
+}
+.split-card, .split-card:active { border-left-width: 1px; background: var(--card-fill); }
+.split-card:active { transform: scale(.985); }
+.split-card-foot { flex-wrap: wrap; }
+.week-sq.on { box-shadow: 0 0 10px -2px rgba(var(--blue-rgb),0.7); }
+#libraryDetailDays { margin-bottom: 4px; }
+/* A chart card already inside a section card loses its own box */
+.ed-card .stats-card { background: none; border: 0; box-shadow: none; padding: 0; margin: 0; }
+.ed-card-title { color: rgb(var(--sec-rgb)); }
+.ed-card-title .sub { color: var(--text-muted); }
+.ed-note { border-radius: 20px 20px 20px 6px; }
+/* The action bar sticks to the bottom. (It was position:fixed, but the panel's
+   transform makes that scroll away with the page.) */
+#exerciseDetail { display: flex; flex-direction: column; }
+#exDetailBody { flex: 1 0 auto; padding-bottom: 8px; }
+.ed-actionbar { position: sticky; flex: none; }
+.ed-hstats { margin: 6px 0 18px; }
+.ed-cue-n { border-radius: 50%; background: rgba(var(--blue-rgb),0.14); }
+.ed-abtn.g { background: rgba(48,48,52,0.92); box-shadow: var(--card-edge); }
+.ed-id-merge { min-height: 44px; }
+.ed-cat-pill { border-radius: 999px; }
+
+.hd-stats { margin-top: 8px; }
+.hd-ex-name { margin-bottom: 10px; }
+.hd-set-row { font-variant-numeric: tabular-nums; }
+#hdDelete { min-height: 36px; padding: 0 14px; border-radius: 18px; background: rgba(var(--red-rgb),0.14); color: var(--red); font-weight: 700; }
+.wide-btn { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-bottom: 10px; }
+
+.se-list { padding: 2px 14px; margin-bottom: 14px; }
+.se-list .se-row:last-child { border-bottom: 0; }
+.se-ibtn { position: relative; width: 36px; height: 36px; border-radius: 50%; background: var(--quiet-fill); border-color: var(--quiet-line); }
+.se-ibtn::before { content: ''; position: absolute; inset: -4px; }
+#splitEditor .section-heading { margin-top: 22px; }
+
+/* ── Sheets ── same surface as the variation menu */
+.modal:not(.var-sheet), .summary-sheet {
+  background:
+    radial-gradient(110% 200px at 0% 0%, rgba(var(--sheet-rgb, var(--blue-rgb)),0.13), transparent),
+    linear-gradient(180deg, #232326, #161618);
+  border-top: 1px solid rgba(255,255,255,0.09);
+}
+.modal, .summary-sheet { border-radius: 24px 24px 0 0; }
+.summary-sheet { box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 -20px 50px -20px rgba(0,0,0,0.8); }
+#coachProfileModal, #coachKeyModal { --sheet-rgb: var(--purple-rgb); }
+#streakModal, #workoutSummary:has(.summary-pb-row) { --sheet-rgb: var(--amber-rgb); }
+#bodyweightModal { --sheet-rgb: var(--orange-rgb); }
+#hdDateModal { --sheet-rgb: var(--teal-rgb); }
+.modal-title { font-size: 1.15rem; letter-spacing: -0.3px; }
+.form-input, .auth-input, .plate-field input, .plate-field select, .cp-stepper {
+  background: var(--quiet-fill); border: 1px solid var(--quiet-line); border-radius: 14px; min-height: 46px;
+}
+.cp-stepper button { border-radius: 50%; background: var(--quiet-fill); border-color: var(--quiet-line); }
+.sheet-btn, .merge-opt, .rest-preset {
+  background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; box-shadow: var(--card-edge);
+}
+.sheet-btn[data-cancel], #exMenuCancel { border-color: transparent; box-shadow: none; }
+.btn, .summary-btn, .cf-btn, .coach-routine-btns button { min-height: 48px; border-radius: 14px; }
+.btn-g, .summary-btn-discard { background: rgba(255,255,255,0.075); box-shadow: var(--card-edge); }
+.btn-p, .summary-btn-save, .cr-start { box-shadow: var(--btn-glow); }
+.cf-btn { min-height: 44px; }
+.coach-routine-btns button { flex: 1 1 auto; padding: 11px 10px; font-size: 0.82rem; white-space: nowrap; }
+.next-start { padding: 15px 10px; font-size: 0.95rem; text-wrap: balance; }
+select.form-input {
+  padding-right: 38px; background-repeat: no-repeat; background-position: right 14px center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398989f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.summary-badge { border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 24%, transparent), 0 0 16px -3px color-mix(in srgb, currentColor 55%, transparent); }
+
+/* ── Sign-in ── */
+.auth-mark { width: 92px; height: 92px; border-radius: 22px; box-shadow: 0 22px 46px -16px rgba(var(--blue-rgb),0.55); }
+.auth-title { letter-spacing: -0.02em; }
+.auth-btn { min-height: 48px; border-radius: 14px; }

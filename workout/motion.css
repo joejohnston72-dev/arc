@@ -46,7 +46,7 @@
 }
 #activeWorkout { transition:transform .36s var(--m-ease); }
 #historyDetail.visible > *, #exerciseDetail.visible > *, #libraryDetail.visible > *, #splitEditor.visible > * {
-  animation:m-fade .3s ease-out .08s both;
+  animation:m-fade .3s ease-out .08s backwards;   /* not `both`: a held fill would stop the header blurring what scrolls under it */
 }
 
 /* ── Toasts ── */

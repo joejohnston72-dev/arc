@@ -158,6 +158,7 @@ Ink on filled accents: `--on-accent #000` (blue), `--on-warm #000`,
 
 ### Rules
 - **Depth layer (`workout/depth.css`, Dec 2026).** A slow ambient glow sits behind every tab: the top glow follows the time of day (dawn rose-gold, day sky, dusk ember, night indigo), a second glow takes the tab's hue. Cards float: gradient fill, light top edge, soft drop shadow, tinted edge. Icon badges are round and glow softly. Selected pills use the warm gradient; primary buttons carry a faint glow. The tab bar floats. All motion stops under Reduce Motion.
+- **Screens over the tabs (`workout/screens.css`, Dec 2026).** Anything that opens over a tab uses the same recipe: ambient glow (still), floating `--card-fill` cards, round 44px glass icon buttons, warm-gradient selected pills, lit sheets. One hue each: workout, picker and exercise page Train blue; history Progress teal; split pages Library orange. In a live workout the hero is the first exercise with a set still to do, and Finish turns solid blue once every set is ticked. New overlays and sheets should reuse these classes.
 - **One hue per tab:** Today blue, Plan rose `#d98bb0`, Progress teal, Coach lavender, Library orange. Plan and Library re-map `--blue`/`--train` locally.
 - **One focal hero per screen**, lit in the tab hue: Today next-card, Plan today row, Progress first card, Library active split.
 - **Colour marks, never floods** — labels, icons, data lines, hero tint.
@@ -261,5 +262,5 @@ The rename is live. `workout/index.html` `<title>`, `apple-mobile-web-app-title`
 and the in-app `#mainTitle` header all read **ARC**; `workout/manifest.json`
 `name`/`short_name` are **ARC**; the Dashboard tab title resolves to "ARC" in
 `app.js`. The root hub is retired, so only the `workout/` app was renamed. The
-icon wordmark still uses the dumbbell mark (see §4) — swap in an "ARC" wordmark
+icon wordmark still uses the kettlebell mark (see §4) — swap in an "ARC" wordmark
 lockup there whenever the icon art is next revised.
