@@ -1282,8 +1282,10 @@ function buildExerciseBlock(ex, ei) {
       <button class="ex-cue-btn" data-cue="${esc(ex.name)}" aria-label="Form cues" data-tip="Form cues" title="Form cues">${icon('info', { size: 17 })}</button>
       <button class="ex-menu-btn" data-ei="${ei}" aria-label="Exercise options" data-tip="Options" title="Options">${icon('ellipsis', { size: 18 })}</button>
     </div>
+    <div class="ex-meta">
     ${fam.variation || isParent(fam.parent) ? `<button class="ex-variation" data-ei="${ei}" aria-label="Change variation">${esc(fam.variation || 'Standard')} ${icon('chevron-down', { size: 13 })}</button>` : ''}
     <div class="ex-rep-range" data-ex-name="${esc(ex.name)}"${ex.repSource === 'coach' ? ' data-coach="1"' : ''}>${repRangeHTML(range, ex.repSource === 'coach')}</div>
+    </div>
     ${mode ? cardioTypeHTML(mode, ei) : ''}
     ${setupHTML(ex, ei)}
     ${mode === 'intervals' ? workControlHTML(ex, ei) : ''}
@@ -1305,7 +1307,7 @@ function buildExerciseBlock(ex, ei) {
     </table>
     <table class="sets-table"><tbody>
       <tr class="add-set-row"><td colspan="${colspan}">
-        <button class="add-set-mini" data-ei="${ei}">${icon('plus', { size: 14 })} Add ${mode === 'intervals' ? 'Round' : 'Set'}</button>
+        <button class="add-set-mini" data-ei="${ei}">${icon('plus', { size: 14 })} Add ${mode === 'intervals' ? 'round' : 'set'}</button>
       </td></tr>
     </tbody></table>
   `;
@@ -1321,7 +1323,7 @@ function renderActiveSession() {
   normalizeSupersets();   // keep groups contiguous through removes/reorders
   if (activeSession.exercises.length === 0) {
     awBody.innerHTML = `<div class="empty-state" style="padding-top:60px">
-      Tap <strong>Add Exercise</strong> below to get started.
+      Tap <strong>Add exercise</strong> below to get started.
     </div>`;
     return;
   }
@@ -1931,7 +1933,7 @@ function checkWeightSanity(ex, set, rowEl) {
   const tr = document.createElement('tr');
   tr.className = 'set-warn-row';
   tr.dataset.for = set.id;
-  tr.innerHTML = `<td colspan="5">⚠️ Unusual weight — best previous is ${fmtKg(best)} kg. Typo?</td>`;
+  tr.innerHTML = `<td colspan="5">${icon('triangle-alert', { size: 13 })} Unusual weight — best previous is ${fmtKg(best)} kg. Typo?</td>`;
   rowEl.after(tr);
 }
 
@@ -4260,9 +4262,9 @@ function splitFitTag(split, userTotal) {
   if (!userTotal) return null;
   const splitTotal = Object.values(splitSetsByCategory(split)).reduce((a, b) => a + b, 0);
   const ratio = splitTotal / userTotal;
-  if (ratio > 1.15) return { cls: 'split-fit-more', label: 'More volume', border: 'var(--blue)' };
-  if (ratio < 0.85) return { cls: 'split-fit-less', label: 'Less volume', border: 'var(--orange)' };
-  return { cls: 'split-fit-best', label: 'Best fit', border: 'var(--green)' };
+  if (ratio > 1.15) return { cls: 'split-fit-more', label: 'More volume' };
+  if (ratio < 0.85) return { cls: 'split-fit-less', label: 'Less volume' };
+  return { cls: 'split-fit-best', label: 'Best fit' };
 }
 
 // Ready-made splits. Renders into the Split Library overlay (opened from the
@@ -4286,7 +4288,7 @@ async function renderLibraryList(containerId = 'libraryList') {
     const days = split.days.length;
     const shape = Array.from({ length: 7 }, (_, i) => `<span class="week-sq${i < days ? ' on' : ''}"></span>`).join('');
     return `
-      <div class="split-card" data-split="${split.id}"${fit ? ` style="border-left-color:${fit.border}"` : ''}>
+      <div class="split-card" data-split="${split.id}">
         <div class="split-card-head">
           <span class="split-name">${esc(split.name)}</span>
           ${fit ? `<span class="split-fit-tag ${fit.cls}">${fit.label}</span>` : ''}
@@ -5358,29 +5360,25 @@ function renderHistoryDetailBody() {
   // Edit-sets toggle / save+cancel
   if (hdEditMode) {
     const saveBtn = document.createElement('button');
-    saveBtn.className = 'header-btn primary';
+    saveBtn.className = 'btn btn-p wide-btn';
     saveBtn.innerHTML = `${icon('check', { size: 15 })} Save changes`;
-    saveBtn.style.cssText = 'display:block;width:100%;margin-bottom:8px;padding:12px;border-radius:10px;font-size:0.9rem;cursor:pointer;';
     saveBtn.onclick = saveHistoryEdits;
     body.appendChild(saveBtn);
     const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'header-btn';
+    cancelBtn.className = 'btn btn-g wide-btn';
     cancelBtn.textContent = 'Cancel';
-    cancelBtn.style.cssText = 'display:block;width:100%;margin-bottom:12px;padding:12px;border-radius:10px;background:var(--surface);border:1px solid rgba(255,255,255,0.12);color:var(--text);font-size:0.9rem;cursor:pointer;';
     cancelBtn.onclick = async () => { await openHistoryDetail(s.id); };
     body.appendChild(cancelBtn);
   } else {
     const editBtn = document.createElement('button');
-    editBtn.className = 'header-btn';
+    editBtn.className = 'btn btn-g wide-btn';
     editBtn.innerHTML = `${icon('pencil', { size: 14 })} Edit sets`;
-    editBtn.style.cssText = 'display:block;width:100%;margin-bottom:8px;padding:12px;border-radius:10px;background:var(--surface);border:1px solid rgba(var(--blue-rgb),0.4);color:var(--blue);font-size:0.9rem;font-weight:700;cursor:pointer;';
     editBtn.onclick = () => { hdEditMode = true; renderHistoryDetailBody(); };
     body.appendChild(editBtn);
 
     const tplBtn = document.createElement('button');
-    tplBtn.className = 'header-btn';
+    tplBtn.className = 'btn btn-g wide-btn';
     tplBtn.textContent = 'Save as workout in my split';
-    tplBtn.style.cssText = 'display:block;width:100%;margin-bottom:12px;padding:12px;border-radius:10px;background:var(--surface);border:1px solid rgba(255,255,255,0.12);color:var(--text);font-size:0.9rem;cursor:pointer;';
     tplBtn.onclick = () => {
       const name = prompt('Workout name:', s.title || 'My workout');
       if (!name) return;
@@ -5799,7 +5797,7 @@ async function renderSplitEditor() {
                  : `<button class="sp-activate" id="seActivate">Make active</button><span>Only the active split appears on Home.</span>`}
     </div>
     <div class="section-heading">Workouts · in order</div>
-    ${sp.workouts.map((w, i) => `
+    <div class="se-list">${sp.workouts.map((w, i) => `
       <div class="se-row" data-wid="${esc(w.id)}">
         <span class="tc-num">${i + 1}</span>
         <div class="tc-main" data-act="menu">
@@ -5809,16 +5807,16 @@ async function renderSplitEditor() {
         <button class="se-ibtn" data-act="up" aria-label="Move up"${i === 0 ? ' disabled' : ''}>${icon('chevron-up', { size: 16 })}</button>
         <button class="se-ibtn" data-act="down" aria-label="Move down"${i === n - 1 ? ' disabled' : ''}>${icon('chevron-down', { size: 16 })}</button>
         <button class="se-ibtn" data-act="menu" aria-label="More">${icon('ellipsis', { size: 16 })}</button>
-      </div>`).join('') || '<div class="routines-empty">No workouts yet.</div>'}
+      </div>`).join('') || '<div class="routines-empty">No workouts yet.</div>'}</div>
     <button class="start-btn se-add" id="seAdd">${icon('plus', { size: 18 })} Add workout</button>
     <div class="section-heading">Optional extra day</div>
-    <div class="se-row" id="seOptional" style="margin-bottom:18px">
+    <div class="se-list"><div class="se-row" id="seOptional">
       <div class="tc-main">
         <div class="tc-name">${optional ? esc(optional.name) : 'None'}</div>
         <div class="tc-ex">On Home after all ${n} workouts are done</div>
       </div>
       <span class="tc-when">Change ${icon('chevron-right', { size: 14 })}</span>
-    </div>
+    </div></div>
     <button class="se-danger" id="seDelete">Delete split</button>`;
   refreshIcons();
 
@@ -7178,9 +7176,9 @@ function renderSplitCard(split) {
 }
 
 const COACH_ERRORS = {
-  nokey:       'The coach isn\'t set up yet — add your Anthropic API key (tap 🔑 below) or deploy the coach service.',
-  unavailable: 'The coach service is unavailable right now. Add your own API key (🔑) as a fallback, or try again shortly.',
-  auth:        'That API key was rejected (401). Tap 🔑 to update it.',
+  nokey:       'The coach isn\'t set up yet — add your Anthropic API key (tap the key button below) or deploy the coach service.',
+  unavailable: 'The coach service is unavailable right now. Add your own API key (the key button) as a fallback, or try again shortly.',
+  auth:        'That API key was rejected (401). Tap the key button to update it.',
   ratelimit:   'Rate limited — wait a moment and try again.',
   network:     'Network error — check your connection and try again.',
   toolarge:    'That request was too large. Try a shorter message.',
