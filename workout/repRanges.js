@@ -132,6 +132,7 @@ export const REP_RANGES = {
   'Lat Pulldown (Wide Grip)':           [8, 12],
   'Lat Pulldown (Close Grip)':          [8, 12],
   'Lat Pulldown (Neutral Grip)':        [8, 12],
+  'Lat Pulldown (Wide Neutral Grip)': [8, 12],
   'Single Arm Lat Pulldown (Cable)':    [10, 12],
   'Pendlay Row':                        [5, 8],
   'Chest Supported Row (Machine)':      [8, 12],

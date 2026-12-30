@@ -136,14 +136,15 @@ export const FAMILIES = [
   ['Lat Pulldown', [
     ['Wide grip', 'Lat Pulldown', 'Lat Pulldown (Cable)', 'Lat Pulldown (Wide Grip)'],
     ['Close grip, palms up', 'Close Grip Palms Up Pulldown', 'Close grip palms up pulldown (cable)'],
-    ['Close grip', 'Lat Pulldown (Close Grip)', 'Lat Pulldown - Close Grip (Cable)'],
+    ['Neutral grip, close', 'Lat Pulldown (Close Grip)', 'Lat Pulldown - Close Grip (Cable)'],
+    ['Neutral grip, middle', 'Lat Pulldown (Neutral Grip)', 'Lat Pulldown (Neutral Grip, Medium)'],
+    ['Neutral grip, wide', 'Lat Pulldown (Wide Neutral Grip)'],
     ['Single arm', 'Single Arm Lat Pulldown (Cable)', 'Single Arm Lat Pulldown'],
     ['Cross body', 'Cross Body Lat Pulldown'],
     ['Reverse grip', 'Reverse Grip Lat Pulldown (Cable)'],
     ['Machine', 'Lat Pulldown (Machine)'],
     ['Plates', 'Lat Pulldown (Plates)'],
     ['Kneeling', 'kneeling pulldown cable'],
-    ['Neutral grip', 'Lat Pulldown (Neutral Grip)'],
   ]],
   ['Straight Arm Pulldown', [
     ['Cable', 'Straight Arm Pulldown', 'Straight Arm Lat Pulldown (Cable)', 'Let Prayers (Cable)'],

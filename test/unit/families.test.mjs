@@ -47,6 +47,7 @@ for (const [a, b] of [
   ['Seated cable row (V grip)', 'Seated Cable Row - V Grip (Cable)'],
   ['Dumbell Bench Press', 'Bench Press (Dumbbell)'],
   ['Pull-Ups', 'Pull Up'], ['Pull Up (Bodyweight)', 'Pull Up'],
+  ['Lat Pulldown (neutral grip close)', 'Lat Pulldown (Close Grip)'], ['Lat Pulldown (Neutral grip wide)', 'Lat Pulldown (Wide Neutral Grip)'],
   ['Stair Machine', 'Stair Master'], ['incline walk', 'Incline Walk (Treadmill)'],
 ]) eq(defaultAlias(a), b, `${a} = ${b}`);
 eq(familyOf('Bench Press (smith)').variation, 'Smith machine', 'short form reads as its variation');
